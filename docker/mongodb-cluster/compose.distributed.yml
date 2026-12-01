@@ -1,0 +1,69 @@
+services:
+  cfg1:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27019:27019"
+    networks:
+      lab:
+        aliases: ["cfg1.${MONGO_DNS_SUFFIX:?required}"]
+  a1:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27118:27118"
+    networks:
+      lab:
+        aliases: ["a1.${MONGO_DNS_SUFFIX:?required}"]
+  b1:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27218:27218"
+    networks:
+      lab:
+        aliases: ["b1.${MONGO_DNS_SUFFIX:?required}"]
+  router1:
+    command: [router, "${MONGO_ROUTER1_PORT:-27431}"]
+    ports: !override
+      - "${MONGO_LAN_BIND:?required}:${MONGO_ROUTER1_PORT:-27431}:${MONGO_ROUTER1_PORT:-27431}"
+    networks:
+      lab:
+        aliases: ["router1.${MONGO_DNS_SUFFIX:?required}"]
+  cfg2:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27019:27019"
+    networks:
+      lab:
+        aliases: ["cfg2.${MONGO_DNS_SUFFIX:?required}"]
+  a2:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27118:27118"
+    networks:
+      lab:
+        aliases: ["a2.${MONGO_DNS_SUFFIX:?required}"]
+  b2:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27218:27218"
+    networks:
+      lab:
+        aliases: ["b2.${MONGO_DNS_SUFFIX:?required}"]
+  router2:
+    command: [router, "${MONGO_ROUTER2_PORT:-27432}"]
+    ports: !override
+      - "${MONGO_LAN_BIND:?required}:${MONGO_ROUTER2_PORT:-27432}:${MONGO_ROUTER2_PORT:-27432}"
+    networks:
+      lab:
+        aliases: ["router2.${MONGO_DNS_SUFFIX:?required}"]
+  cfg3:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27019:27019"
+    networks:
+      lab:
+        aliases: ["cfg3.${MONGO_DNS_SUFFIX:?required}"]
+  a3:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27118:27118"
+    networks:
+      lab:
+        aliases: ["a3.${MONGO_DNS_SUFFIX:?required}"]
+  b3:
+    ports:
+      - "${MONGO_LAN_BIND:?required}:27218:27218"
+    networks:
+      lab:
+        aliases: ["b3.${MONGO_DNS_SUFFIX:?required}"]

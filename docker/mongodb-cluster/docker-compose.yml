@@ -1,0 +1,188 @@
+x-common: &common
+  image: mongo:8.0
+  stop_grace_period: 120s
+  entrypoint: [bash, /lab/start.sh]
+  environment:
+    MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:?required}
+    MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?required}
+    MONGO_LOADER_PASSWORD: ${MONGO_LOADER_PASSWORD:?required}
+    MONGO_DIAG_PASSWORD: ${MONGO_DIAG_PASSWORD:?required}
+    MONGO_RS_HOSTS: ${MONGO_RS_HOSTS:-rs1:27017,rs2:27017,rs3:27017}
+    MONGO_CONFIG_HOSTS: ${MONGO_CONFIG_HOSTS:-cfg1:27017,cfg2:27017,cfg3:27017}
+    MONGO_SHARD_A_HOSTS: ${MONGO_SHARD_A_HOSTS:-a1:27017,a2:27017,a3:27017}
+    MONGO_SHARD_B_HOSTS: ${MONGO_SHARD_B_HOSTS:-b1:27017,b2:27017,b3:27017}
+    MONGO_WT_CACHE_GB: ${MONGO_WT_CACHE_GB:-0.256}
+  networks: [lab]
+
+x-mongod: &mongod
+  <<: *common
+  mem_limit: ${MONGO_SHARD_MEMORY:-448m}
+
+services:
+  rs1:
+    <<: *mongod
+    profiles: [replica]
+    command: [replicaLab, "${MONGO_RS1_PORT:-27017}"]
+    ports: ["${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_RS1_PUBLISHED_PORT:-27411}:${MONGO_RS1_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - rs1:/data/db
+
+  rs2:
+    <<: *mongod
+    profiles: [replica]
+    command: [replicaLab, "${MONGO_RS2_PORT:-27017}"]
+    ports: ["${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_RS2_PUBLISHED_PORT:-27412}:${MONGO_RS2_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - rs2:/data/db
+
+  rs3:
+    <<: *mongod
+    profiles: [replica]
+    command: [replicaLab, "${MONGO_RS3_PORT:-27017}"]
+    ports: ["${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_RS3_PUBLISHED_PORT:-27413}:${MONGO_RS3_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - rs3:/data/db
+
+  cfg1:
+    <<: *mongod
+    profiles: [sharded]
+    command: [configLab, "${MONGO_CFG1_PORT:-27017}"]
+    mem_limit: ${MONGO_CONFIG_MEMORY:-384m}
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - cfg1:/data/configdb
+
+  cfg2:
+    <<: *mongod
+    profiles: [sharded]
+    command: [configLab, "${MONGO_CFG2_PORT:-27017}"]
+    mem_limit: ${MONGO_CONFIG_MEMORY:-384m}
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - cfg2:/data/configdb
+
+  cfg3:
+    <<: *mongod
+    profiles: [sharded]
+    command: [configLab, "${MONGO_CFG3_PORT:-27017}"]
+    mem_limit: ${MONGO_CONFIG_MEMORY:-384m}
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - cfg3:/data/configdb
+
+  a1:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardA, "${MONGO_A1_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - a1:/data/db
+
+  a2:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardA, "${MONGO_A2_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - a2:/data/db
+
+  a3:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardA, "${MONGO_A3_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - a3:/data/db
+
+  b1:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardB, "${MONGO_B1_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - b1:/data/db
+
+  b2:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardB, "${MONGO_B2_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - b2:/data/db
+
+  b3:
+    <<: *mongod
+    profiles: [sharded]
+    command: [shardB, "${MONGO_B3_PORT:-27017}"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+      - b3:/data/db
+
+  router1:
+    <<: *common
+    profiles: [sharded]
+    command: [router, "27017"]
+    mem_limit: ${MONGO_ROUTER_MEMORY:-192m}
+    ports: ["${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_ROUTER1_PORT:-27431}:27017"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+
+  router2:
+    <<: *common
+    profiles: [sharded]
+    command: [router, "27017"]
+    mem_limit: ${MONGO_ROUTER_MEMORY:-192m}
+    ports: ["${MONGO_BIND_ADDRESS:-127.0.0.1}:${MONGO_ROUTER2_PORT:-27432}:27017"]
+    volumes:
+      - ./config:/lab:ro
+      - "${MONGO_KEY_FILE:?required}:/secrets/key:ro"
+      - ../../databases/mongodb/init.js:/schema/init.js:ro
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: ${MONGO_NETWORK_SUBNET:?required}
+
+volumes:
+  rs1: {}
+  rs2: {}
+  rs3: {}
+  cfg1: {}
+  cfg2: {}
+  cfg3: {}
+  a1: {}
+  a2: {}
+  a3: {}
+  b1: {}
+  b2: {}
+  b3: {}

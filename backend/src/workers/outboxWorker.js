@@ -1,9 +1,10 @@
 const { eventosPendientes } = require('../metrics/metrics');
 const postgres = require('../database/postgresql');
 const { connectMongoDB } = require('../database/mongodb');
-const { publicarEvento } = require('../services/eventosService');
+const { publicarEvento, ConflictoEvento } = require('../services/eventosService');
 
 let workerActivo = false;
+let programacionActiva = false;
 let temporizador = null;
 let tiempoEspera = 5000;
 
@@ -49,6 +50,9 @@ async function procesarEventos() {
         for (const evento of resultado.rows) {
 
             try {
+                if (evento.payload?.id_evento !== evento.id_evento) {
+                    throw new ConflictoEvento(evento.coleccion, evento.id_evento, ['id_evento']);
+                }
 
                 //Conectar a MongoDB
                 await connectMongoDB();
@@ -74,17 +78,20 @@ async function procesarEventos() {
 
             } catch (error) {
 
-                huboErrores = true;
+                const conflicto = error instanceof ConflictoEvento;
+                huboErrores ||= !conflicto;
 
                 //Registrar el error
                 await client.query(`
                     UPDATE eventos_pendientes
-                    SET intentos = intentos + 1,
+                    SET estado = $3,
+                        intentos = intentos + 1,
                         ultimo_error = $2
                     WHERE id_evento = $1
                 `, [
                     evento.id_evento,
-                    error.message
+                    error.message,
+                    conflicto ? 'conflicto' : 'pendiente'
                 ]);
 
                 console.error(
@@ -129,6 +136,7 @@ async function procesarEventos() {
 
 //Programar la siguiente ejecución
 function programarSiguienteEjecucion() {
+    if (!programacionActiva) return;
 
     if (temporizador) {
         clearTimeout(temporizador);
@@ -148,10 +156,11 @@ function programarSiguienteEjecucion() {
 //Iniciar el worker
 function iniciarOutboxWorker() {
 
-    if (temporizador || workerActivo) {
+    if (programacionActiva) {
         return;
     }
 
+    programacionActiva = true;
     console.log('[OUTBOX] Worker iniciado.');
 
     procesarEventos().finally(() => {
@@ -161,6 +170,7 @@ function iniciarOutboxWorker() {
 
 //Detener el worker
 function detenerOutboxWorker() {
+    programacionActiva = false;
 
     if (temporizador) {
         clearTimeout(temporizador);

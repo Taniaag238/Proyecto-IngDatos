@@ -528,3 +528,166 @@ Con el antiguo primario detenido y sin autorización de escritura, un contenedor
 - Mediante el pool del backend, una división por cero devolvió SQLSTATE `22012`. La siguiente consulta en esa transacción devolvió `25P02` hasta ejecutar `ROLLBACK` explícitamente. El manejador de conexiones ociosas se limita a registrar el error. Las consultas activas conservan el error y la decisión de reintentar queda en el llamador.
 
 La replicación es asíncrona, la promoción es manual y HAProxy es un punto único de fallo. Se validó la interpolación de nombres DNS y puertos alternativos mediante `docker compose config` para ambos nodos y HAProxy. El procedimiento físico de aislamiento y promoción entre PC2 y PC3 queda por validar. Las plantillas conservaron los campos de contraseña vacíos.
+
+## 24. Replica Set MongoDB 8.0 y preparación del sharding
+
+El proyecto aislado `ventas-mongo-replica-test` usó los puertos 27411–27413 y tres volúmenes propios. Antes de arrancar se detuvo el laboratorio MySQL aislado de una prueba anterior y se conservaron sus volúmenes. Los servicios de los proyectos existentes quedaron fuera de la prueba. El keyFile aleatorio se guardó fuera del control de versiones y se copió con modo 0400 dentro del contenedor. El arranque inicializó un primario y dos secundarios. Preparó las cinco colecciones, `ux_id_evento` e `ix_venta_sucursal` antes del seed y creó cuentas separadas para administración, carga, publicación y diagnóstico.
+
+El seed leyó 6 115 ventas y 15 368 detalles de PostgreSQL y cargó **64 288 documentos**. Quedaron 24 460 en `eventos_ventas`, 24 460 en `auditoria` y 15 368 en `cambios_inventario`. Se conservaron también `simulaciones` y `errores_sistema`. El seed confirmó los índices únicos, iguales cantidades totales respecto de PostgreSQL y cero eventos de venta sin detalle.
+
+| Muestra | Memoria por nodo | CPU por nodo | Disco usado por volumen |
+|---|---|---|---|
+| Inicio del proceso | 18,9–20,0 MiB | 85,2–86,9 % | En creación |
+| Creación de colecciones | 113,4–307,2 MiB | 2,84–5,11 % | 202 MiB |
+| Tras el seed y su aplicación en los secundarios | 180,4–238,9 MiB | 1,43–3,43 % | 214–215 MiB |
+
+Las muestras son instantáneas. En la última, los secundarios acumularon 17,7 y 17,8 MB de escritura de bloques. Cada nodo tuvo un límite de 448 MiB, caché WiredTiger de 0,256 GB y oplog configurado en 128 MB.
+
+Durante la carga quedaron registrados 66 lotes de inserción con métricas de ejecución. El más lento registró 1 002 inserciones en 927 ms con 19,59 ms de CPU. Un lote de auditoría de 1 000 inserciones registró 922 ms y 28,96 ms de CPU.
+
+### Elección y pérdida de mayoría
+
+El índice rechazó una inserción con `id_evento` duplicado mediante `E11000`. Se detuvo `rs1` y se observó a `rs2` como primario a los 31,86 s desde la orden de parada, incluido el tiempo de muestreo y sondeo. Los dos contenedores activos usaron 182,1–182,7 MiB, 2,85–2,87 % de CPU y 219 MiB de disco por volumen. Se detuvo después `rs3`. Sin mayoría, `rs2` perdió el rol de primario y rechazó una escritura con `NotWritablePrimary`.
+
+Al reincorporar los miembros, la primera ejecución de `Initialize` intentó abrir el cliente antes de que el puerto estuviera listo. Se movió esa conexión dentro de la espera de disponibilidad y se añadió una espera del primario autenticado.
+
+La ejecución corregida confirmó un primario, dos secundarios y el mismo optime en los tres nodos. Se comprobó que el keyFile tenía propietario `mongodb` y modo `0400`. Tras las pruebas del Outbox, las cinco huellas SHA-256 coincidieron antes y después de la elección, la pérdida de mayoría y el reinicio completo. El total final fue **64 290 documentos**, incluidos dos marcadores del ensayo. El primer apagado coordinado tardó 27,98 s. Los tres miembros salieron con código 0 y `OOMKilled=false`. Al finalizar quedaron detenidos el Replica Set y el PostgreSQL auxiliar, con sus volúmenes conservados.
+
+### Confirmación del Outbox y colisiones históricas
+
+La prueba `node docker/mongodb-cluster/tests/outbox-boundary.js` usó el trabajador existente y un PostgreSQL desechable con su propio volumen, publicado en 27450. El monitor del driver observó el comando `update` con `writeConcern.w="majority"` y su respuesta satisfactoria. Se terminó el proceso hijo antes de ejecutar el marcado de PostgreSQL. El evento siguió pendiente y MongoDB tenía una copia. Una nueva ejecución del trabajador marcó el evento como procesado y conservó exactamente un documento.
+
+La auditoría de solo lectura comparó los eventos registrados en PostgreSQL con los documentos del seed. En `eventos_ventas` coincidieron 1 115 IDs y en `auditoria` otros 1 115. Los 2 230 documentos tenían contenido diferente tras normalizar el orden de campos y la representación de fechas. En `cambios_inventario`, el seed usa un ID por producto y el Outbox usa un ID para el evento agrupado, por lo que no hubo IDs comunes. En la muestra consultada, todos los eventos estaban procesados.
+
+La prueba con el publicador anterior devolvió éxito ante un contenido distinto para un ID existente, aunque conservó el primer documento. La sección 25 registra la corrección y su validación.
+
+### Límite de recursos y validación pendiente
+
+Docker Desktop informó 4 CPU y 4 875 MiB. El control de capacidad del perfil `sharded` calculó 4 224 MiB de límites configurados más 768 MiB de reserva. El requisito inicial exclusivo fue 4 992 MiB. Con los otros contenedores de la muestra, incluido el laboratorio de tres nodos, el total calculado fue 7 009 MiB. El control rechazó `Initialize` antes de crear contenedores del clúster completo. La capacidad de Docker y WSL se conservó.
+
+El perfil `sharded` prepara nueve `mongod` y dos `mongos`. Su configuración mantiene cuentas con permisos separados, los tres índices únicos por `id_evento` y las dos colecciones sin fragmentar. Las pruebas de movimiento de rangos, documentos propios en ambos shards, equivalencia entre routers y fallas de shards, config servers y `mongos` quedan pendientes de un entorno con memoria suficiente.
+
+## 25. Colisiones del Outbox
+
+Se retomó `feature/replicacion-sharding-mongodb` en `eb6a64f`, con cambios previos sin preparar en README, bitácora, plantilla del backend e inicialización MongoDB. El laboratorio MongoDB y los archivos de distribución física ya estaban presentes como archivos sin seguimiento. El historial de MySQL conserva `19e2685`.
+
+### Auditoría de solo lectura
+
+Se comparó el PostgreSQL base con el Replica Set `ventas-mongo-replica-test`. El script `auditarOutbox.js` usa una transacción de solo lectura en PostgreSQL y lecturas MongoDB con mayoría. Los resultados fueron los siguientes.
+
+| Colección | Tipo del Outbox | Colisiones | Hallazgo |
+|---|---|---:|---|
+| `eventos_ventas` | `VENTA_CREADA` | 1 115 | Solo difiere el instante de `fecha` |
+| `auditoria` | `VENTA_REGISTRADA` | 1 115 | Solo difiere el instante de `fecha` |
+| `cambios_inventario` | `INVENTARIO_DESCONTADO` | 0 | 1 115 IDs agrupados ausentes, con IDs históricos separados por producto |
+
+En los 2 230 pares, el seed guardó BSON Date y MongoDB asignó `_id`. Tras normalizar el formato y omitir ese metadato, persiste una diferencia de instante. El seed reconstruía la fecha desde `ventas.fecha` y sumaba 20 ms para `VENTA_REGISTRADA`. El servicio de ventas genera la fecha al construir los eventos y la guarda como ISO en el Outbox dentro de la transacción. Los campos de negocio coincidieron. Los 2 230 registros del Outbox ya estaban en `procesado` y se conservaron en ese estado histórico.
+
+El payload transaccional de PostgreSQL es la fuente autoritativa de los eventos emitidos por ventas. Cuando falta un evento transaccional y la fila corresponde al histórico reconstruido, el seed deriva sus proyecciones de ventas y detalles de PostgreSQL. El evento agrupado de inventario tiene identidad y contenido propios. Su ausencia requiere revisión antes de cualquier republicación.
+
+### Publicación y pruebas
+
+El publicador mantiene el upsert con `$setOnInsert`, usa `w: majority` de forma explícita y compara el contenido de un ID existente tras una lectura con mayoría. El índice único resuelve la competencia entre escritores. El worker continúa con el resto del lote y registra `conflicto` una sola vez para cada diferencia persistente. Las fallas transitorias conservan el estado `pendiente` y la espera progresiva existente.
+
+En el Replica Set de tres miembros y PostgreSQL desechable se comprobó una inserción nueva, la confirmación con mayoría, la interrupción antes del marcado, el reintento con un único documento, seis publicaciones concurrentes equivalentes, una fecha equivalente BSON/ISO con distinto orden de campos y el rechazo de un instante distinto. Una colisión de negocio preservó el documento y quedó con un intento y `procesado_en=NULL`; el siguiente evento del lote se publicó. Una venta sintética y su reintento descontaron dos unidades una sola vez. Después del conflicto deliberado de uno de sus eventos, el saldo se mantuvo y los otros dos eventos se procesaron. MySQL solo se consultó como catálogo.
+
+El seed corregido cargó 64 288 documentos en la base separada `ventas_eventos_seed_check` del laboratorio. La auditoría posterior encontró 2 230 pares equivalentes y cero colisiones. Se verificaron los tres índices únicos y la igualdad de conteos de ventas, detalles y unidades frente a PostgreSQL. La comprobación dejó esta base y las marcas sintéticas en el laboratorio para conservar la evidencia.
+
+### Reconciliación histórica propuesta
+
+1. Pausar las escrituras y guardar respaldos verificables de las colecciones afectadas y de las filas del Outbox. Registrar conteos y huellas por colección.
+2. Generar un manifiesto de solo lectura por ID con huellas del documento existente y del payload transaccional, estado previo y campos distintos. Revisar por separado los 1 115 IDs agrupados ausentes y su relación con las proyecciones por producto.
+3. Aprobar el manifiesto y ensayar los cambios en una copia. Para cada fecha aprobada, conservar el documento histórico en el respaldo y aplicar solo un cambio condicionado al valor previo del campo `fecha`, con confirmación de mayoría. Cualquier divergencia nueva debe detener esa actualización. Decidir por separado si se publicarán los eventos agrupados faltantes.
+4. Volver a auditar los pares y comprobar conteos, índices, huellas y estados. Usar los valores previos del manifiesto para revertir únicamente las filas aprobadas si el ensayo falla.
+
+La reconciliación permanece pendiente de aprobación. Los documentos históricos y sus filas de Outbox se consultaron en modo lectura.
+
+### Recursos y cierre
+
+Docker Desktop arrancó con WSL 2, 4 CPU y 4 875 MiB visibles. El Compose base y el laboratorio MySQL local se activaron al arrancar el motor. Se detuvo el laboratorio MySQL local para liberar memoria y se apagaron al terminar los tres miembros del Replica Set de prueba y su PostgreSQL auxiliar. Se conservaron sus redes y volúmenes.
+
+La última muestra dejó activos solo los tres servicios del Compose base en `docker_ventas_network`, con sus volúmenes `docker_postgres_data`, `docker_mongo_data` y `docker_mysql_data`. Consumían 45,59 MiB, 297,2 MiB y 444,1 MiB respectivamente. Windows tenía 9,92 GiB utilizables, 2,23 GiB libres y 14,55 de 17,42 GiB de memoria confirmada.
+
+El clúster completo exige 4 992 MiB con Docker dedicado y aproximadamente 5 779 MiB con los tres servicios base según esta muestra. Incluso dedicado, el mínimo supera la capacidad actual en 117 MiB. Antes de considerar 6 GiB, hay que repetir la medición de Windows con las cargas prescindibles cerradas. El README documenta el procedimiento manual. El perfil completo sigue pendiente de autorización y validación.
+
+## 26. Ensayo de reconciliación histórica
+
+El ensayo restauró una copia de PostgreSQL en el contenedor auxiliar y copió las cinco colecciones MongoDB a otra base del Replica Set de laboratorio. La copia MongoDB coincidió con las huellas SHA-256 y conteos del original antes de intervenirla. La primera preparación de la copia se detuvo por un índice no único cuya opción `unique` se omitió al clonarlo. Se repitió la preparación con una base nueva y la opción booleana explícita. El ensayo válido utilizó `recon_outbox_9b14a9b6` en ambos motores.
+
+| Colección | Casos | Resultado del dry-run |
+|---|---:|---|
+| `eventos_ventas` | 1 115 | Diferencia Outbox menos seed de −21 599 989 a −21 599 634 ms |
+| `auditoria` | 1 115 | Diferencia Outbox menos seed de −21 600 009 a −21 599 654 ms |
+| `cambios_inventario` | 1 115 | Agrupados ausentes, equivalentes en cantidades a 2 789 documentos individuales y 5 677 unidades |
+
+La prueba adicional comparó `ventas.fecha`, un `TIMESTAMP` sin zona, interpretado como UTC en la copia, con los valores BSON respaldados. En todos los casos el seed quedó exactamente 21 600 000 ms adelantado en ventas y 21 600 020 ms en auditoría. El resultado es coherente con interpretar el timestamp en UTC−06:00 y aplicar el desplazamiento de 20 ms de auditoría. El plan conserva BSON Date y toma el instante del payload transaccional. Los eventos de inventario coinciden por venta, sucursal, producto y cantidad con `detalle_venta`. Los precios unitarios de las proyecciones individuales también coinciden con los detalles SQL. El agrupado contiene una lista de cantidades y no lleva un precio unitario por producto.
+
+El manifiesto conserva los documentos de fecha completos antes del cambio, el payload transaccional, los UUID del destino, las huellas de PostgreSQL y el vínculo de cada agrupado con los IDs y huellas de sus proyecciones. El dry-run dejó intacta la copia y encontró cero divergencias fuera del caso previsto. El reconciliador rechazó un SHA-256 incorrecto y una variación deliberada del contenido de un documento de la copia.
+
+La aplicación corrigió 2 230 fechas con confirmación de mayoría. Una segunda ejecución del mismo respaldo y hash escribió cero cambios y reconoció los 2 230 documentos como equivalentes. Las cinco colecciones conservaron sus conteos y la huella de `cambios_inventario` permaneció idéntica. Las huellas de las cinco colecciones MongoDB originales y del dump original de PostgreSQL coincidieron antes y después. En la copia, la reconciliación conservó filas y SHA-256 de las cinco tablas comprobadas. La evidencia está en `.env.reconciliacion-9b14a9b6.ejson`, ignorada por Git y restringida a la cuenta local.
+
+| Tabla PostgreSQL | Filas verificadas antes y después |
+|---|---:|
+| `ventas` | 6 115 |
+| `detalle_venta` | 15 368 |
+| `inventario` | 40 000 |
+| `movimientos_inventario` | 15 368 |
+| `eventos_pendientes` | 3 345 |
+
+El esquema restaurado aceptó `estado='conflicto'` en el campo `VARCHAR(20)`. Con un conflicto sintético en la copia y cero filas pendientes, el worker dejó intactos estado, intentos y `procesado_en`. La métrica `eventos_pendientes` devolvió cero, de acuerdo con el filtro de la cola. Para revisar o recuperar conflictos, el README documenta la consulta, el respaldo de las versiones y la reactivación condicionada.
+
+En una prueba separada tras la reconciliación, la reactivación condicionada de un caso sintético rechazó un diagnóstico obsoleto y aceptó exactamente la fila revisada. El worker confirmó el documento equivalente, marcó la fila como procesada, conservó un solo documento y limpió el último error. Esta prueba escribió solo en las copias del laboratorio.
+
+## 27. Intento de validación del clúster MongoDB con sharding
+
+El 1 de diciembre de 2026 se inició el proyecto aislado `ventas-mongo-sharding-val-20261201` desde `feature/replicacion-sharding-mongodb` en `eb6a64f`, con cambios previos en el árbol de trabajo. Docker Desktop tenía 4 CPU, 5 686 673 408 bytes de memoria (5 423 MiB) y cero contenedores activos. `docker-desktop` estaba activo en WSL 2. Había 15,95 GiB libres en C: y 678,49 GiB en D:. Windows reportó 9,92 GiB utilizables y 2 024 MiB disponibles en la verificación inicial, con 10,85 GiB confirmados de 17,42 GiB.
+
+El Compose resolvió 4 224 MiB de límites y 768 MiB de reserva, para un mínimo de 4 992 MiB y un margen de 431 MiB en Docker. Se mantuvieron los límites definidos y la configuración de WSL. Se usaron una red, volúmenes y secretos exclusivos del proyecto.
+
+| Componente | Resultado observado |
+|---|---|
+| `configLab` | MongoDB 8.0.38. La inicialización confirmó un primario y dos secundarios. `cfg1` comenzó a aceptar escrituras como primario a las 21:02:35 UTC, unos 94 s después de arrancar su contenedor. |
+| `shardA` | Arrancaron los tres miembros. Los registros muestran `a1` como primario y `a3` como secundario. `a2` llegó a `STARTUP2` y la comprobación conjunta de salud se interrumpió durante el apagado. |
+| `shardB`, `router1`, `router2` | Sin arrancar. Registro de shards, autenticación de usuarios restringidos y verificación de índices pendientes. |
+| Autenticación interna | Los registros de `cfg1` y de los tres integrantes de `shardA` muestran el uso de `/tmp/mongo-key`. |
+
+Al estabilizar `configLab`, Windows conservaba 1 455 MiB disponibles. Durante la inicialización de `shardA`, se registraron 973, 975 y 984 MiB disponibles en tres muestras separadas por 3 s. Se detuvo el avance y se solicitó el apagado. El error `InterruptedDueToReplStateChange` apareció en la comprobación que seguía en ejecución durante la parada. La memoria confirmada alcanzó 13 111 582 720 de 18 700 263 424 bytes (12,21 de 17,42 GiB, 70,1 %). La acción de parada se debió a la memoria física.
+
+| Contenedor | Mayor consumo individual observado | Límite |
+|---|---:|---:|
+| `cfg1` | 336,4 MiB | 384 MiB |
+| `cfg2` | 134,5 MiB | 384 MiB |
+| `cfg3` | 135,1 MiB | 384 MiB |
+| `a1` | 360,3 MiB | 448 MiB |
+| `a2` | 108,2 MiB | 448 MiB |
+| `a3` | 115,2 MiB | 448 MiB |
+
+La mayor suma observada en una misma muestra de `docker stats` fue 1 010,4 MiB, durante la inicialización de `shardA`. Esta cifra mide los contenedores muestreados. Al final, Windows registró 1 363 MiB disponibles y 11,96 GiB confirmados. Los seis contenedores terminaron con código 0 y `OOMKilled=false`. El último terminó a las 21:06:23 UTC. Quedaron cero contenedores activos y los seis volúmenes del proyecto se conservaron.
+
+| Prueba | Resultado |
+|---|---|
+| Seed corregido y consistencia con PostgreSQL | Pendientes por el umbral de memoria. PostgreSQL auxiliar quedó sin arrancar. |
+| Conteos y SHA-256 de las cinco colecciones | Sin medición. |
+| Documentos y chunks por shard, huérfanos, IDs y duplicados | Sin medición. Quedó pendiente demostrar almacenamiento en ambos shards para cada colección fragmentada. |
+| Consultas equivalentes en los dos Mongos, dirigidas por ID y distribuidas por venta y sucursal | Pendientes. |
+| Caída de un Mongos | Pendiente. |
+| Caída del primario de `shardA` | Pendiente. |
+| Caída del primario de `shardB` | Pendiente. |
+| Caída del primario de `configLab` | Pendiente. |
+| Pérdida controlada de mayoría | Pendiente. |
+| Recuperación de miembros y consistencia tras cada fallo | Pendientes. |
+| Apagado controlado | Completado para los seis contenedores iniciados. La topología completa quedó pendiente. |
+| Reinicio y persistencia de la configuración y de los datos | Pendientes. No se midieron tiempos de recuperación. |
+| URI con ambos Mongos, publicación con mayoría, backend, Outbox y simulador | Pendientes de ejecución. El README incluye la URI de prueba y la secuencia para el despliegue distribuido. |
+
+Los cambios de esta sesión en archivos seguidos por Git son `README.md` y `docs/bitacora.md`. Se conservaron los cambios previos de la rama. Los archivos locales ignorados con el entorno, el keyFile y los scripts de arranque y seed auxiliar se conservaron junto al laboratorio. Los motores históricos permanecieron detenidos. Quedaron pendientes las pruebas entre equipos físicos.
+
+## 28. Cierre de la implementación local de MongoDB
+
+Se revisaron la topología y persistencia de los dos perfiles, el keyFile, las cuentas, los índices, la URI de MongoDB del backend, el seed, el Outbox y el procedimiento de reconciliación. La topología distribuida conserva tres Config Servers, dos shards con tres miembros y dos Mongos. Se añadió la superposición por host con publicación en la interfaz privada, alias dentro de Docker y dos opciones de resolución entre equipos. El mínimo calculado para Docker es 2 240 MiB en PC1 y PC2 y 2 048 MiB en PC3, con reserva local incluida y antes de agregar otros motores.
+
+La inicialización comprueba la salud de los miembros y puede reconocer al administrador con un primario distinto del inicial. La auditoría exige presencia de las cinco colecciones, índices esperados, ambos shards con documentos propios en cada colección fragmentada, ausencia de huérfanos, chunks, huellas, permisos y enrutamiento. Se incorporaron observadores de elecciones, pérdida de mayoría y continuidad de Mongos; el monitor de la API registra la confirmación de escrituras del Outbox. El seed usa escrituras de mayoría, devuelve error sobre una carga parcial previa y permite comparar de solo lectura los datos de origen por ID y contenido. El trabajador del Outbox clasifica como conflicto una fila cuyo ID no coincide con el payload y deja de programar ciclos después de la orden de parada. Se conservó el procedimiento histórico de reconciliación.
+
+Se ejecutaron comprobaciones de sintaxis JavaScript, PowerShell y Bash, renderizado de los perfiles Compose locales y de las tres configuraciones distribuidas con DNS y con mapa estático, validación de la URI combinada con el driver y pruebas con dobles en memoria para el seed y el worker. Se incluyeron casos de rechazo para una URI incompleta, una IP de enlace en el equipo incorrecto, una divergencia de contenido y un ID de Outbox incongruente. El inventario de Docker confirmó cero contenedores activos, seis contenedores del ensayo apagados con código 0 y sin OOM, y los seis volúmenes del ensayo conservados. No se arrancaron motores ni se repitió la reconciliación histórica en esta fase.
+
+La [guía distribuida](mongodb-distribuido.md) incluye pasos, criterios de aprobación y recuperación. Quedan pendientes la conectividad física, la distribución con datos y las migraciones, las elecciones y recuperaciones, el reinicio con persistencia, y la integración con los tres motores, Outbox y simulador en los equipos previstos. La revisión estática y las pruebas aisladas permiten versionar la implementación y sus procedimientos. La aprobación operativa depende de la ejecución distribuida.
