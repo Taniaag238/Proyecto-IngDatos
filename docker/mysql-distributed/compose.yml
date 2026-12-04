@@ -1,0 +1,59 @@
+name: ventas-mysql-distributed
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: ventas-mysql-distributed
+    hostname: mysql-${NODE_ID}
+    restart: unless-stopped
+    stop_grace_period: 120s
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_INITDB_SKIP_TZINFO: "1"
+
+    command:
+      - --server-id=${NODE_ID}
+      - --report-host=${NODE_IP}
+      - --report-port=3307
+      - --bind-address=0.0.0.0
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --log-replica-updates=ON
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --plugin-load-add=group_replication.so
+      - --loose-group-replication-group-name=${MYSQL_GROUP_UUID}
+      - --loose-group-replication-start-on-boot=OFF
+      - --loose-group-replication-bootstrap-group=OFF
+      - --loose-group-replication-single-primary-mode=ON
+      - --loose-group-replication-enforce-update-everywhere-checks=OFF
+      - --loose-group-replication-communication-stack=XCOM
+      - --loose-group-replication-local-address=mysql-${NODE_ID}:33061
+      - --loose-group-replication-group-seeds=${PC1_IP}:33061,${PC2_IP}:33061,${PC3_IP}:33061
+      - --loose-group-replication-ip-allowlist=192.168.3.0/24,172.30.50.0/24
+      - --loose-group-replication-autorejoin-tries=3
+      - --loose-group-replication-exit-state-action=READ_ONLY
+      - --loose-group-replication-recovery-get-public-key=ON
+      - --default-storage-engine=InnoDB
+      - --innodb-buffer-pool-size=128M
+
+    ports:
+      - "${NODE_IP}:3307:3306"
+      - "${NODE_IP}:33061:33061"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    networks:
+      - mysql_network
+
+volumes:
+  mysql_data:
+
+networks:
+  mysql_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24

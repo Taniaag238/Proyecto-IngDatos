@@ -1,0 +1,20 @@
+services:
+  proxysql:
+    image: proxysql/proxysql:3.0.2
+    container_name: ventas-proxysql-distributed
+    hostname: ventas-proxysql-distributed
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:6032:6032"
+      - "127.0.0.1:6033:6033"
+
+    volumes:
+      - ./proxysql.cnf:/etc/proxysql.cnf:ro
+      - proxysql_data:/var/lib/proxysql
+
+    networks:
+      - mysql_network
+
+volumes:
+  proxysql_data:
