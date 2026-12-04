@@ -1,0 +1,33 @@
+name: ventas-postgresql-proxy-distributed
+
+services:
+  haproxy:
+    init: true
+    container_name: ventas-haproxy-distributed
+    restart: "no"
+
+    build:
+      context: ../postgresql-cluster/config
+      dockerfile: HAProxy.Dockerfile
+
+    environment:
+      PG_NODE1_HOST: ${PG_NODE1_HOST}
+      PG_NODE2_HOST: ${PG_NODE2_HOST}
+      PG_NODE1_PORT: 5433
+      PG_NODE2_PORT: 5433
+      PG_CHECK_PASSWORD: ${PG_CHECK_PASSWORD:?required}
+
+    ports:
+      - "127.0.0.1:15433:5432"
+      - "127.0.0.1:9404:9404"
+
+    volumes:
+      - "${PG_STATE_DIR}:/authority:ro"
+      - ../postgresql-cluster/config/haproxy.cfg:/etc/haproxy/haproxy.cfg:ro
+
+    networks:
+      - proxy_network
+
+networks:
+  proxy_network:
+    driver: bridge

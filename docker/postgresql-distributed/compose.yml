@@ -1,0 +1,57 @@
+name: ventas-postgresql-distributed
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: ventas-postgresql-distributed
+    hostname: ${PG_NODE}
+    restart: "no"
+    stop_grace_period: 120s
+
+    environment:
+      POSTGRES_USER: pgadmin
+      POSTGRES_DB: ventas_operaciones
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?required}
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+
+      PG_NODE: ${PG_NODE}
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD:?required}
+      PG_REPL_PASSWORD: ${PG_REPL_PASSWORD:?required}
+      PG_CHECK_PASSWORD: ${PG_CHECK_PASSWORD:?required}
+
+      PG_CLIENT_CIDR: ${PG_CLIENT_CIDR}
+      PG_REPLICATION_CIDR: ${PG_REPLICATION_CIDR}
+      PG_REWIND_CIDR: ${PG_REWIND_CIDR}
+
+      PG_NODE1_HOST: ${PG_NODE1_HOST}
+      PG_NODE2_HOST: ${PG_NODE2_HOST}
+      PG_NODE1_PORT: 5433
+      PG_NODE2_PORT: 5433
+      PGPORT: 5433
+      PG_WAL_KEEP_MB: 128
+
+    entrypoint: [bash, /lab/node.sh]
+    command: [start]
+
+    ports:
+      - "${NODE_IP}:5433:5433"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgresql-cluster/config:/lab:ro
+      - "${PG_STATE_DIR}:/authority:ro"
+      - ../../databases/postgresql/schema.sql:/schema.sql:ro
+      - ../postgresql-cluster/config/init.sh:/docker-entrypoint-initdb.d/10-lab.sh:ro
+
+    networks:
+      - postgres_network
+
+volumes:
+  postgres_data:
+
+networks:
+  postgres_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.60.0/24
