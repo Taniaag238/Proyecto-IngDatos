@@ -3,7 +3,7 @@
 // Requiere que MySQL ya tenga los 8,000 productos (lee sus precios reales).
 
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || path.resolve(__dirname, '../../.env'), quiet: true });
 
 const { Client } = require('pg');
 const mysql = require('mysql2/promise');

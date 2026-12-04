@@ -2,14 +2,13 @@ datadir="/var/lib/proxysql"
 
 admin_variables=
 {
-    admin_credentials="admin:admin"
     mysql_ifaces="0.0.0.0:6032"
 }
 
 mysql_variables=
 {
     threads=2
-    max_connections=512
+    max_connections=128
     interfaces="0.0.0.0:6033"
     monitor_enabled=true
     monitor_connect_interval=2000
@@ -24,21 +23,21 @@ mysql_servers=
         address="192.168.3.101"
         port=3307
         hostgroup=10
-        max_connections=100
+        max_connections=24
         use_ssl=1
     },
     {
         address="192.168.3.102"
         port=3307
         hostgroup=30
-        max_connections=100
+        max_connections=24
         use_ssl=1
     },
     {
         address="192.168.3.103"
         port=3307
         hostgroup=30
-        max_connections=100
+        max_connections=24
         use_ssl=1
     }
 )

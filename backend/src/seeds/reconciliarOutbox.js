@@ -2,7 +2,7 @@ const { createHash } = require('node:crypto');
 const { readFile, writeFile } = require('node:fs/promises');
 const { resolve } = require('node:path');
 const { parseArgs, isDeepStrictEqual } = require('node:util');
-require('dotenv').config({ path: resolve(__dirname, '../../.env'), quiet: true });
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || resolve(__dirname, '../../.env'), quiet: true });
 const { Client } = require('pg');
 const { MongoClient, BSON } = require('mongodb');
 const { diferenciasEvento } = require('../services/contenidoEvento');

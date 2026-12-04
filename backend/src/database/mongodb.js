@@ -1,66 +1,40 @@
 const { MongoClient } = require('mongodb');
 
-const uri = process.env.MONGO_URI;
-const client = new MongoClient(uri);
+let client;
+let connectionPromise;
 
-let database = null;
-let connectionPromise = null;
-
-//Conectar a MongoDB
-async function connectMongoDB() {
-
-    //Reutilizar conexion si exisite
-    if (database) {
-        return database;
-    }
-
-    //vitar intentos de conexion simultanea si es que existe
+function connectMongoDB() {
     if (!connectionPromise) {
-
-        connectionPromise = client.connect()
+        const candidate = new MongoClient(process.env.MONGO_URI, {
+            serverSelectionTimeoutMS: 5000,
+            connectTimeoutMS: 3000,
+            socketTimeoutMS: 15000,
+            maxPoolSize: 12
+        });
+        connectionPromise = candidate.connect()
             .then(() => {
-
-                database = client.db(process.env.MONGO_DATABASE);
-
-                console.log('MongoDB conectado correctamente');
-
-                return database;
-
+                client = candidate;
+                return client.db(process.env.MONGO_DATABASE);
             })
-            .catch((error) => {
-
-                connectionPromise = null;
-
+            .catch(async error => {
+                await candidate.close().catch(() => {});
+                connectionPromise = undefined;
                 throw error;
             });
     }
-
     return connectionPromise;
 }
 
-//Obtener base de datos
 function getMongoDB() {
-
-    if (!database) {
-        throw new Error('MongoDB no está conectado');
-    }
-
-    return database;
+    if (!client) throw new Error('MongoDB no disponible');
+    return client.db(process.env.MONGO_DATABASE);
 }
 
-//Cerrar la conexion
 async function closeMongoDB() {
-
-    await client.close();
-
-    database = null;
-    connectionPromise = null;
-
-    console.log('Conexión a MongoDB cerrada');
+    await connectionPromise?.catch(() => {});
+    if (client) await client.close();
+    client = undefined;
+    connectionPromise = undefined;
 }
 
-module.exports = {
-    connectMongoDB,
-    getMongoDB,
-    closeMongoDB
-};
+module.exports = { connectMongoDB, getMongoDB, closeMongoDB };

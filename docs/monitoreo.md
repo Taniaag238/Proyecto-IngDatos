@@ -112,9 +112,9 @@ Si /targets falla, comprueba conectividad desde la red de Prometheus y el sufijo
 
 ## Tres computadoras
 
-- **PC1.** Ubicación propuesta de Prometheus y Grafana. Agente para MySQL, ProxySQL, PostgreSQL, `cfg1`, `a1`, `b1` y `router1`. HAProxy se scrapea por su endpoint nativo.
-- **PC2.** Agente para MySQL, PostgreSQL, `cfg2`, `a2`, `b2` y `router2`.
-- **PC3.** Agente para MySQL, `cfg3`, `a3` y `b3`.
-- Los tres pueden ejecutar Windows Exporter. Usa nombres o IPv4 privadas reales al llenar las plantillas `targets/distributed`. Copia los cuatro archivos de discovery a un directorio privado del host central y apunta `MONITOR_DISCOVERY_DIR` a él. Copia el `pcN.agent.example.json` correspondiente a `.env.agent.json` y sustituye todos los secretos y direcciones. Las plantillas MongoDB siguen la [guía distribuida de MongoDB](mongodb-distribuido.md). Confirma las asignaciones definitivas de MySQL y PostgreSQL en la fase general.
-- Limita los puertos TCP 9469, 9182, 19404 y 3000 de los targets a la IP de Prometheus. Restringe 3001 a operadores; conserva 9090 en loopback a menos que se autorice otro acceso. Mantén los puertos de base entre agentes, miembros y clientes autorizados. Los Compose previos que publican solo en loopback se integrarán por interfaz privada o red compartida en esa fase. Si un agente está en el mismo host, puedes aprovechar el acceso local con Node y evitar publicar un puerto directo del motor a la LAN.
+- **PC1.** Prometheus, Grafana y agente para MySQL, ProxySQL, `cfg1`, `a1`, `b1` y `router1`. Prometheus accede a HAProxy por la red Docker compartida.
+- **PC2.** Agente para MySQL, PostgreSQL `pg1`, `cfg2`, `a2`, `b2` y `router2`.
+- **PC3.** Agente para MySQL, PostgreSQL `pg2`, `cfg3`, `a3` y `b3`.
+- Los tres equipos usan Windows Exporter. El directorio `targets/distributed` ya contiene el discovery para la LAN. Conserva las credenciales de los agentes en el archivo privado `.env.agent.json` de cada PC.
+- Consulta la [matriz y los comandos de monitoreo distribuido](despliegue-distribuido.md#4-backend-y-monitoreo) para el alcance de 9469, 9182, 9404 y 3000. El overlay de PC1 comparte las redes de ProxySQL y HAProxy.
 - Orden recomendado. Configura red, DNS/firewall y credenciales. Arranca y verifica los motores y proxies. Arranca cada agente y Windows Exporter. Habilita targets uno a uno al lanzar el recolector central. Consulta /targets, los dashboards y las alertas. Documenta CPU, memoria, disco, errores, failover y recuperación con la línea base obtenida.

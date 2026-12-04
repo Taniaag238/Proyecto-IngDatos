@@ -1,11 +1,11 @@
-const { getMongoDB } = require('../database/mongodb');
+const { connectMongoDB } = require('../database/mongodb');
 
 //Registrar errores de negocio en MongoDB
 async function registrarErrorNegocio(error, datos) {
 
     try {
 
-        const db = getMongoDB();
+        const db = await connectMongoDB();
 
         const registro = {
             fecha: new Date(),

@@ -8,6 +8,10 @@ Aplicación web para administrar productos, clientes, sucursales, inventarios y 
 
 El proyecto contempla fragmentación, replicación, simulación de transacciones y monitoreo de servicios.
 
+## Despliegue distribuido
+
+La [guía de despliegue en tres computadoras](docs/despliegue-distribuido.md) contiene roles, puertos, preparación sin Internet, operación y pruebas físicas.
+
 ## Tecnologías
 
 - **Backend:** Node.js y Express.

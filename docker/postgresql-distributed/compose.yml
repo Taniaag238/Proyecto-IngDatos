@@ -7,6 +7,8 @@ services:
     hostname: ${PG_NODE}
     restart: "no"
     stop_grace_period: 120s
+    mem_limit: 512m
+    cpus: 1.5
 
     environment:
       POSTGRES_USER: pgadmin
@@ -19,9 +21,10 @@ services:
       PG_REPL_PASSWORD: ${PG_REPL_PASSWORD:?required}
       PG_CHECK_PASSWORD: ${PG_CHECK_PASSWORD:?required}
 
-      PG_CLIENT_CIDR: ${PG_CLIENT_CIDR}
-      PG_REPLICATION_CIDR: ${PG_REPLICATION_CIDR}
-      PG_REWIND_CIDR: ${PG_REWIND_CIDR}
+      PG_CLIENT_CIDR: 192.168.3.101/32
+      PG_REPLICATION_CIDR: 127.0.0.1/32
+      PG_DOCKER_NAT_CIDR: ${PG_DOCKER_NAT_CIDR:-}
+      PG_REWIND_CIDR: 127.0.0.1/32
 
       PG_NODE1_HOST: ${PG_NODE1_HOST}
       PG_NODE2_HOST: ${PG_NODE2_HOST}
@@ -30,15 +33,16 @@ services:
       PGPORT: 5433
       PG_WAL_KEEP_MB: 128
 
-    entrypoint: [bash, /lab/node.sh]
+    entrypoint: [bash, /distributed-start.sh]
     command: [start]
 
     ports:
-      - "${NODE_IP}:5433:5433"
+      - "${NODE_IP:?required}:5433:5433"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ../postgresql-cluster/config:/lab:ro
+      - ./start.sh:/distributed-start.sh:ro
       - "${PG_STATE_DIR}:/authority:ro"
       - ../../databases/postgresql/schema.sql:/schema.sql:ro
       - ../postgresql-cluster/config/init.sh:/docker-entrypoint-initdb.d/10-lab.sh:ro
@@ -48,6 +52,7 @@ services:
 
 volumes:
   postgres_data:
+    name: ${PG_DATA_VOLUME_NAME:-ventas-postgresql-distributed_postgres_data}
 
 networks:
   postgres_network:

@@ -1,11 +1,11 @@
-const { getMongoDB } = require('../database/mongodb');
+const { connectMongoDB } = require('../database/mongodb');
 const { observeSimulation } = require('../metrics/metrics');
 
 // Guardar resumen de simulacion
 async function guardarResumen(resumen) {
 
     // Obtener conexion existente a MongoDB
-    const database = getMongoDB();
+    const database = await connectMongoDB();
 
     // Seleccionar coleccion de simulaciones
     const coleccion = database.collection('simulaciones');

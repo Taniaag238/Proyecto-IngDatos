@@ -2,7 +2,7 @@
 // Objetivo: 1,000 categorias + 1,000 proveedores + 22,000 clientes + 22,000 contactos + 8,000 productos = 54,000 filas
 
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || path.resolve(__dirname, '../../.env'), quiet: true });
 
 const mysql = require('mysql2/promise');
 const { fakerES_MX: faker } = require('@faker-js/faker');

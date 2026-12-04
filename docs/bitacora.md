@@ -708,3 +708,7 @@ Docker reportó 4 CPU y 5 686 673 408 bytes asignados. La primera medición de W
 | Motores activos e integración | PostgreSQL individual se aplazó con 1 259 MiB disponibles. Siguen pendientes el agente con MySQL, ProxySQL, PostgreSQL y MongoDB activos, la integración de HAProxy durante failover, Windows Exporter real, la activación y recuperación de alertas por fallas reales, y Grafana consultando a Prometheus. El Replica Set local completo y el clúster MongoDB distribuido permanecieron apagados. |
 
 El binario Windows de `promtool` no se pudo ejecutar por la directiva de control de aplicaciones. Se utilizaron herramientas en contenedores temporales limitados y analizadores de sintaxis descargados fuera del proyecto. Los archivos de contraseñas y la configuración local temporal quedaron ignorados. El proyecto quedó con los volúmenes de Prometheus y Grafana conservados. El laboratorio MongoDB anterior mantuvo sus seis volúmenes. Los cinco archivos ajenos al monitoreo permanecieron sin seguimiento.
+
+## 30. Configuración distribuida en tres computadoras
+
+Se consolidaron perfiles LAN, comprobaciones por rol, recuperación por motor y monitoreo. Las pruebas aisladas permitieron corregir la autenticación por socket de MySQL, TLS del canal de recuperación y el mapa peer durante initdb de PostgreSQL. El [informe de validación](validacion-distribuida.md) registra los resultados de PC1 y las pruebas físicas pendientes. La [guía central](despliegue-distribuido.md) contiene la secuencia de despliegue y captura de evidencias.

@@ -5,7 +5,12 @@ const pool = new Pool({
     port: Number(process.env.POSTGRES_PORT || 5432),
     user: process.env.POSTGRES_USER,
     password: process.env.POSTGRES_PASSWORD,
-    database: process.env.POSTGRES_DATABASE
+    database: process.env.POSTGRES_DATABASE,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+    statement_timeout: 15000,
+    lock_timeout: 5000,
+    max: 10
 });
 
 pool.on('error', (error) => {

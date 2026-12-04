@@ -3,3 +3,5 @@ node_modules/
 .env.*
 !.env.example
 *.log
+!/backend/.env.distributed.example
+!/monitoring/.env.distributed.example

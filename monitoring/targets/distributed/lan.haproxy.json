@@ -1,1 +1,10 @@
-[{"targets":["pc1.monitor.test:19404"],"labels":{"site":"pc1"}}]
+[
+  {
+    "targets": [
+      "haproxy:9404"
+    ],
+    "labels": {
+      "site": "pc1"
+    }
+  }
+]

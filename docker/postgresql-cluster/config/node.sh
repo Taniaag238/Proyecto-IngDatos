@@ -12,7 +12,9 @@ start)
         exit 1
     fi
     if [[ $PG_NODE == pg1 ]]; then port=$PG_NODE1_PORT; else port=$PG_NODE2_PORT; fi
-    exec docker-entrypoint.sh postgres -p "$port" -c listen_addresses='*' \
+    hba_args=()
+    if [[ -n ${PG_HBA_OVERRIDE:-} ]]; then hba_args=(-c "hba_file=$PG_HBA_OVERRIDE" -c "ident_file=$PG_IDENT_OVERRIDE"); fi
+    exec docker-entrypoint.sh postgres "${hba_args[@]}" -p "$port" -c listen_addresses='*' \
         -c password_encryption=scram-sha-256 -c wal_level=replica -c max_wal_senders=5 \
         -c "wal_keep_size=${PG_WAL_KEEP_MB}MB" -c max_wal_size=512MB \
         -c max_slot_wal_keep_size=256MB -c hot_standby=on -c wal_log_hints=on \

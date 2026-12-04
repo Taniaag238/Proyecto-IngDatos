@@ -1,0 +1,3 @@
+services:
+  exporter:
+    image: ventas-monitor-agent:local

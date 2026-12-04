@@ -24,7 +24,7 @@ function Invoke-Compose {
 }
 function Invoke-Mongo($Service,$Command,$ReplicaSet='router') {
     $port=$compose.services.$Service.command[1]
-    Invoke-Compose exec -T -e "LAB_ACTION=$Command" -e "LAB_SET=$ReplicaSet" -e "LAB_PORT=$port" `
+    Invoke-Compose exec -T -e LAB_CREATE_MONITOR=1 -e "LAB_ACTION=$Command" -e "LAB_SET=$ReplicaSet" -e "LAB_PORT=$port" `
         $Service mongosh --nodb --quiet --file /lab/cluster.js
 }
 function Test-LanAddress([string]$Value) {
@@ -85,15 +85,19 @@ if($StaticPeers){
     if($peerAddresses.Count -ne 9 -or @($cfgDns | ForEach-Object {$peerAddresses[$_]} | Sort-Object -Unique).Count -ne 3 -or
         $peerAddresses[$cfgDns[$PC-1]] -ne $lan){throw 'Set three distinct peer IPs and bind to the IP of this PC'}
 }
-$passwords=@('ADMIN','APP','LOADER','DIAG' | ForEach-Object { [string]$settings.("MONGO_${_}_PASSWORD") })
-if(@($passwords | Where-Object Length -lt 16).Count -or @($passwords | Sort-Object -Unique).Count -ne 4){
-    throw 'Configure four distinct private passwords of at least 16 characters'
+$passwords=@('ADMIN','APP','LOADER','DIAG','MONITOR' | ForEach-Object { [string]$settings.("MONGO_${_}_PASSWORD") })
+if(@($passwords | Where-Object Length -lt 16).Count -or @($passwords | Sort-Object -Unique).Count -ne 5){
+    throw 'Configure five distinct private passwords of at least 16 characters'
 }
 $budget=($localNodes | ForEach-Object {[long]$compose.services.$_.mem_limit} | Measure-Object -Sum).Sum
 $key=@($compose.services.("cfg$PC").volumes | Where-Object target -eq '/secrets/key')[0].source
 if($Action -eq 'Config'){
     [pscustomobject]@{ PC=$PC; Nodes=$localNodes; Advertised=$endpoints; Bind=$lan; CapMiB=$budget/1MB; DockerFloorMiB=($budget+768MB)/1MB }
     return
+}
+if ($StaticPeers -and $env:OS -eq 'Windows_NT' -and
+    !(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $lan -ErrorAction SilentlyContinue)) {
+    throw "The configured LAN address $lan is not assigned to this PC."
 }
 $existing=@(Invoke-Compose ps -a --format '{{.Service}}')
 if(@($existing | Where-Object {$_ -and $_ -notin $localNodes}).Count){throw 'Use a separate Compose project per host'}
@@ -127,8 +131,8 @@ switch($Action){
         & docker --context $Context volume ls --filter "label=com.docker.compose.project=$Project"
         if($LASTEXITCODE -ne 0){throw 'Cannot list MongoDB volumes'}
     }
-    StartMembers { Invoke-Compose up -d --no-recreate @members }
-    StartRouter { Invoke-Compose up -d --no-recreate $router }
+    StartMembers { Invoke-Compose up -d --no-recreate --no-deps --pull never @members }
+    StartRouter { Invoke-Compose up -d --no-recreate --no-deps --pull never $router }
     Preflight {
         $running=@(Invoke-Compose ps --services --status running)
         if(@($members | Where-Object {$_ -notin $running}).Count){throw 'Start all local members before preflight'}

@@ -3,7 +3,7 @@
 // eventos_ventas (4 por venta) + auditoria (4 por venta) + cambios_inventario (1 por detalle)
 
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || path.resolve(__dirname, '../../.env'), quiet: true });
 
 const { MongoClient } = require('mongodb');
 const { Client } = require('pg');

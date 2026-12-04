@@ -3,7 +3,9 @@ services:
     image: proxysql/proxysql:3.0.2
     container_name: ventas-proxysql-distributed
     hostname: ventas-proxysql-distributed
-    restart: unless-stopped
+    restart: "no"
+    mem_limit: 192m
+    cpus: 0.5
 
     ports:
       - "127.0.0.1:6032:6032"

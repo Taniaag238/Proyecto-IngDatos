@@ -5,6 +5,8 @@ services:
     init: true
     container_name: ventas-haproxy-distributed
     restart: "no"
+    mem_limit: 96m
+    cpus: 0.5
 
     build:
       context: ../postgresql-cluster/config

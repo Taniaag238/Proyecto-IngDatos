@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || '.env', quiet: true });
 
 const app = require('./src/app');
 const { connectMongoDB } = require('./src/database/mongodb');
@@ -12,7 +12,7 @@ const PORT = process.env.PORT || 3000;
 async function iniciarServidor() {
 
     //Iniciar el servidor http
-    const servidor = app.listen(PORT, () => {
+    const servidor = app.listen(PORT, process.env.API_BIND, () => {
         console.log(`Servidor ejecutándose en http://localhost:${PORT}`);
     });
 
@@ -27,7 +27,7 @@ async function iniciarServidor() {
 
         console.error(
             'MongoDB no está disponible:',
-            error.message
+            error.code || error.name
         );
 
         console.log(

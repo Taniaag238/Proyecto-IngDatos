@@ -55,6 +55,16 @@ function ensureAdmin() {
     admin.createUser({ user: 'labAdmin', pwd: passwords.labAdmin, roles: ['root'], mechanisms: ['SCRAM-SHA-256'] }, wc);
 }
 
+function ensureMonitor(admin) {
+    if (env.LAB_CREATE_MONITOR === '1' && !admin.getUser('ventasMonitor')) {
+        admin.createUser({
+            user: 'ventasMonitor', pwd: env.MONGO_MONITOR_PASSWORD,
+            roles: [{ role: 'clusterMonitor', db: 'admin' }],
+            mechanisms: ['SCRAM-SHA-256']
+        }, wc);
+    }
+}
+
 function replicaConnection(set) {
     return connect(settings[set], 'labAdmin', `&replicaSet=${set}`);
 }
@@ -97,6 +107,7 @@ function initializeSet(set) {
     wait(`healthy ${set}`, () => {
         return healthy(assertOk(primary.runCommand({ replSetGetStatus: 1 })));
     });
+    ensureMonitor(primary);
     print(`${set}: 1 PRIMARY, 2 SECONDARY`);
 }
 
@@ -173,6 +184,7 @@ function setupSharding(connection) {
         }
     }
     prepareDatabase(connection);
+    ensureMonitor(admin);
     const metadata = connection.getDB('config').collections;
     for (const collection of events) {
         const ns = `${name}.${collection}`;

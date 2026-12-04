@@ -6,11 +6,13 @@ const { randomUUID } = require('crypto');
 
 // CARGAR LAS VARIABLES DE ENTORNO DEL BACKEND
 require('dotenv').config({
-    path: path.resolve(__dirname, '../backend/.env')
+    path: process.env.BACKEND_ENV_FILE || path.resolve(__dirname, '../backend/.env'),
+    quiet: true
 });
 
-const API_URL = 'http://localhost:3000/api/ventas';
-const SUMMARY_API_URL = 'http://localhost:3000/api/simulaciones/resumen';
+const apiBase = (process.env.SIMULADOR_API_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
+const API_URL = apiBase + '/api/ventas';
+const SUMMARY_API_URL = apiBase + '/api/simulaciones/resumen';
 const SIMULADOR_API_KEY = process.env.SIMULADOR_API_KEY;
 // IDENTIFICADOR UNICO DE CADA EJECUCION DEL SIMULADOR
 const ID_EJECUCION = randomUUID();
@@ -24,8 +26,8 @@ const SEED = Number(process.argv[4] || 2026);
 function validarConfiguracion() {
     if (!Number.isInteger(TOTAL_VENTAS) ||
         TOTAL_VENTAS < 1 ||
-        TOTAL_VENTAS > 1000) {
-        throw new Error('El total de ventas debe estar entre 1 y 1000.');
+        TOTAL_VENTAS > 100000) {
+        throw new Error('El total de ventas debe estar entre 1 y 100000.');
     }
 
     if (!Number.isInteger(CONCURRENCIA) ||

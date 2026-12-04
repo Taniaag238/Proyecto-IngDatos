@@ -119,9 +119,10 @@ async function procesarVenta(datos, idempotencyKey = null) {
 
     try {
         const [filas] = await mysql.query(
-            `SELECT id_cliente
-             FROM clientes
-             WHERE id_cliente = ?`,
+            `SELECT c.id_cliente
+             FROM clientes c
+             INNER JOIN clientes_contacto cc ON cc.id_cliente = c.id_cliente
+             WHERE c.id_cliente = ?`,
             [id_cliente]
         );
 

@@ -11,6 +11,7 @@ const probes = {
         return db.command({ ping: 1, maxTimeMS: 2000 });
     }
 };
+for (const engine of Object.keys(probes)) databaseUp.set({ engine }, 0);
 let lastStarted = 0;
 const active = new Set();
 

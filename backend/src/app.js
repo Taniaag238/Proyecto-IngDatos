@@ -23,6 +23,15 @@ app.use((req, res, next) => {
     });
     next();
 });
+if (process.env.API_LOCAL_ONLY === '1') {
+    const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+    const metricsAddress = process.env.API_METRICS_ADDRESS || '192.168.3.101';
+    app.use((req, res, next) => {
+        if (loopback.has(req.socket.remoteAddress)) return next();
+        if (req.path === '/metrics' && req.socket.localAddress === metricsAddress) return next();
+        res.sendStatus(403);
+    });
+}
 app.use(cors());
 app.use(express.json({ limit: '16kb' }));
 

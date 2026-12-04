@@ -1,5 +1,5 @@
 const path = require('node:path');
-require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || path.resolve(__dirname, '../../.env'), quiet: true });
 
 const { Client } = require('pg');
 const { MongoClient } = require('mongodb');
