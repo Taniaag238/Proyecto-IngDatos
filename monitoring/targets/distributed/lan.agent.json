@@ -1,0 +1,26 @@
+[
+  {
+    "targets": [
+      "pc1.monitor.test:9469"
+    ],
+    "labels": {
+      "site": "pc1"
+    }
+  },
+  {
+    "targets": [
+      "pc2.monitor.test:9469"
+    ],
+    "labels": {
+      "site": "pc2"
+    }
+  },
+  {
+    "targets": [
+      "pc3.monitor.test:9469"
+    ],
+    "labels": {
+      "site": "pc3"
+    }
+  }
+]

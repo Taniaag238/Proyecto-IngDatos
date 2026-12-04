@@ -1,0 +1,416 @@
+{
+  "uid": "ventas-mysql",
+  "title": "MySQL y Group Replication",
+  "tags": [
+    "ventas"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilidad por miembro",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "0 = caído. Sin serie = target ausente o métrica no recolectada.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Sin datos",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operativo",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_exporter_target_up{engine=\"mysql\"}",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Grupo ONLINE / roles",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mysql_group_online",
+          "legendFormat": "{{target}} ? group_online",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_mysql_primary",
+          "legendFormat": "{{target}} ? primary",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_mysql_secondary",
+          "legendFormat": "{{target}} ? secondary",
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "ventas_mysql_read_only",
+          "legendFormat": "{{target}} ? read_only",
+          "instant": false
+        },
+        {
+          "refId": "E",
+          "expr": "ventas_mysql_super_read_only",
+          "legendFormat": "{{target}} ? super_read_only",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Conexiones e hilos",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mysql_connections",
+          "legendFormat": "{{target}} ? connections",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_mysql_max_connections",
+          "legendFormat": "{{target}} ? max_connections",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_mysql_running_threads",
+          "legendFormat": "{{target}} ? running_threads",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Consultas, errores y transacciones por segundo",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_mysql_queries_total[5m])",
+          "legendFormat": "{{target}} ? queries",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "rate(ventas_mysql_commits_total[5m])",
+          "legendFormat": "{{target}} ? commits",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "rate(ventas_mysql_rollbacks_total[5m])",
+          "legendFormat": "{{target}} ? rollbacks",
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "rate(ventas_mysql_slow_queries_total[5m])",
+          "legendFormat": "{{target}} ? slow_queries",
+          "instant": false
+        },
+        {
+          "refId": "E",
+          "expr": "rate(ventas_mysql_aborted_connects_total[5m])",
+          "legendFormat": "{{target}} ? aborted_connects",
+          "instant": false
+        },
+        {
+          "refId": "F",
+          "expr": "rate(ventas_mysql_row_lock_waits_total[5m])",
+          "legendFormat": "{{target}} ? row_lock_waits",
+          "instant": false
+        },
+        {
+          "refId": "G",
+          "expr": "rate(ventas_mysql_connection_limit_errors_total[5m])",
+          "legendFormat": "{{target}} ? connection_limit_errors",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Cola Group Replication",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mysql_group_queue",
+          "legendFormat": "{{target}} · {{stage}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Tráfico de MySQL",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_mysql_received_bytes_total[5m]) + rate(ventas_mysql_sent_bytes_total[5m])",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "ProxySQL por grupo",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_proxysql_backends_online",
+          "legendFormat": "{{target}} ? backends_online ? {{hostgroup}}",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_proxysql_connections_used",
+          "legendFormat": "{{target}} ? connections_used ? {{hostgroup}}",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_proxysql_connections_free",
+          "legendFormat": "{{target}} ? connections_free ? {{hostgroup}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Conexiones fallidas de ProxySQL",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_proxysql_connection_errors_total[5m])",
+          "legendFormat": "{{target}} · {{hostgroup}}",
+          "instant": false
+        }
+      ]
+    }
+  ]
+}

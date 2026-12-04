@@ -3,15 +3,32 @@ const cors = require('cors');
 const databaseRoutes = require('./routes/databaseRoutes');
 const app = express();
 const ventasRoutes = require('./routes/ventasRoutes');
-const { register } = require('./metrics/metrics');
+const { register, httpRequests, httpDuration } = require('./metrics/metrics');
+const { refreshDatabaseMetrics } = require('./metrics/connections');
 const simulacionesRoutes = require('./routes/simulacionesRoutes');
 
 // Middlewares
+const monitoredPaths = new Set(['/', '/api/health', '/api/ventas', '/api/simulaciones/resumen',
+    '/api/database/mysql', '/api/database/postgresql', '/api/database/mongodb']);
+const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+app.use((req, res, next) => {
+    const path = req.path.toLowerCase().replace(/\/$/, '') || '/';
+    if (path === '/metrics') return next();
+    const route = monitoredPaths.has(path) ? path : 'other';
+    const method = methods.has(req.method) ? req.method : 'OTHER';
+    const end = httpDuration.startTimer({ method, route });
+    res.once('finish', () => {
+        end();
+        httpRequests.inc({ method, route, status: String(res.statusCode) });
+    });
+    next();
+});
 app.use(cors());
 app.use(express.json({ limit: '16kb' }));
 
 // Endpoint de metricas para Prometheus
 app.get('/metrics', async (req, res) => {
+    refreshDatabaseMetrics();
     res.set('Content-Type', register.contentType);
     res.end(await register.metrics());
 });

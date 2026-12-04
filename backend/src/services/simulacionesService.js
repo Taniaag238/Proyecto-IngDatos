@@ -1,4 +1,5 @@
 const { getMongoDB } = require('../database/mongodb');
+const { observeSimulation } = require('../metrics/metrics');
 
 // Guardar resumen de simulacion
 async function guardarResumen(resumen) {
@@ -14,6 +15,7 @@ async function guardarResumen(resumen) {
         ...resumen,
         fecha: new Date()
     });
+    observeSimulation(resumen);
 
     return {
         ok: true,

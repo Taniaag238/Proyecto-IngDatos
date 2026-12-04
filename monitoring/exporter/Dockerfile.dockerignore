@@ -1,0 +1,9 @@
+**
+!backend
+!backend/package.json
+!backend/package-lock.json
+!monitoring
+!monitoring/exporter
+!monitoring/exporter/Dockerfile
+!monitoring/exporter/collectors.js
+!monitoring/exporter/server.js

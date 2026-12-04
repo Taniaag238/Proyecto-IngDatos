@@ -1,0 +1,381 @@
+{
+  "uid": "ventas-mongo",
+  "title": "MongoDB, Replica Sets y sharding",
+  "tags": [
+    "ventas"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilidad MongoDB",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "0 = caído. Sin serie = target ausente o métrica no recolectada.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Sin datos",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operativo",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_exporter_target_up{engine=\"mongodb\"}",
+          "legendFormat": "{{cluster}} · {{target}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Roles y miembros saludables",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_primary",
+          "legendFormat": "{{target}} ? primary",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_mongo_secondary",
+          "legendFormat": "{{target}} ? secondary",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_mongo_members_healthy",
+          "legendFormat": "{{target}} ? members_healthy",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Retraso de replicación",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_replication_lag_seconds",
+          "legendFormat": "{{cluster}} · {{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Conexiones",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_connections",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Memoria residente del proceso",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_resident_bytes",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Operaciones por segundo",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_mongo_operations_total[5m])",
+          "legendFormat": "{{target}} · {{operation}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Shards registrados por Mongos",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_shards_registered",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Documentos propios por shard",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_shard_documents",
+          "legendFormat": "{{target}} · {{collection}} · {{shard}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Documentos huérfanos por shard",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_mongo_orphan_documents",
+          "legendFormat": "{{target}} · {{collection}} · {{shard}}",
+          "instant": false
+        }
+      ]
+    }
+  ]
+}

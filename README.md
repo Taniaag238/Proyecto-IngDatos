@@ -239,6 +239,12 @@ La [guía de validación distribuida](docs/mongodb-distribuido.md) contiene los 
 
 `MONGO_CONFIG_HOSTS`, `MONGO_SHARD_A_HOSTS` y `MONGO_SHARD_B_HOSTS` anuncian nombres DNS estables. El perfil local mantiene los puertos de shards y Config Servers dentro de su red Docker. La superposición distribuida publica los puertos en la interfaz privada de cada equipo y cada invocación de PowerShell opera sobre el motor Docker de ese equipo. La comunicación física, las reglas de red y la configuración de TLS quedan por validar.
 
+## Monitoreo centralizado
+
+El laboratorio de `monitoring/` instala Prometheus en el puerto **9090** y Grafana en el **3001**. Grafana aprovisiona automáticamente el datasource y ocho dashboards. El agente recopila MySQL, ProxySQL, PostgreSQL y MongoDB. HAProxy ofrece su endpoint nativo y Windows Exporter es una fuente opcional por equipo. El backend mantiene `/metrics` y añade disponibilidad de motores, tráfico HTTP, estados de Outbox y resúmenes del simulador.
+
+Consulta la [guía de monitoreo](docs/monitoreo.md) para configurar las cuentas, validar los targets, iniciar por etapas y reproducir las pruebas de falla. Las plantillas distribuidas conservan un Prometheus central que consulta los tres equipos.
+
 ## Estado actual
 
 El backend registra ventas e inventario en PostgreSQL, usa el catálogo de MySQL y publica eventos en MongoDB mediante Outbox. El repositorio incluye seeds, un simulador y laboratorios locales de MySQL con ProxySQL y PostgreSQL con HAProxy. La implementación de MongoDB está preparada para validar sharding, disponibilidad e integración en tres computadoras.

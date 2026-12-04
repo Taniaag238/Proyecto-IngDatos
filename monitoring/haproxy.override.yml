@@ -1,0 +1,4 @@
+services:
+  haproxy:
+    ports:
+      - "${HAPROXY_METRICS_BIND:-127.0.0.1}:${HAPROXY_METRICS_PORT:-19404}:9404"

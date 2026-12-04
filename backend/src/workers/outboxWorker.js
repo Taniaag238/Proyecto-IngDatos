@@ -1,4 +1,5 @@
-const { eventosPendientes } = require('../metrics/metrics');
+const { eventosPendientes, outboxRows, outboxOldest, outboxSnapshot,
+    outboxAttempts, outboxRetries, outboxDuration } = require('../metrics/metrics');
 const postgres = require('../database/postgresql');
 const { connectMongoDB } = require('../database/mongodb');
 const { publicarEvento, ConflictoEvento } = require('../services/eventosService');
@@ -16,6 +17,8 @@ async function procesarEventos() {
     }
 
     workerActivo = true;
+    const endCycle = outboxDuration.startTimer();
+    let outcome = 'ok';
 
     let client;
     let huboErrores = false;
@@ -29,7 +32,7 @@ async function procesarEventos() {
 
         //Obtener eventos pendientes
         const resultado = await client.query(`
-            SELECT id_evento, coleccion, payload
+            SELECT id_evento, coleccion, payload, intentos
             FROM eventos_pendientes
             WHERE estado = 'pendiente'
             ORDER BY creado_en ASC
@@ -39,20 +42,29 @@ async function procesarEventos() {
 
         // Actualizar cantidad de eventos pendientes
         const pendientes = await client.query(`
-            SELECT COUNT(*) AS cantidad
+            SELECT COUNT(*) FILTER (WHERE estado = 'pendiente') AS pendiente,
+                   COUNT(*) FILTER (WHERE estado = 'procesado') AS procesado,
+                   COUNT(*) FILTER (WHERE estado = 'conflicto') AS conflicto,
+                   COALESCE(EXTRACT(EPOCH FROM (LOCALTIMESTAMP -
+                       MIN(creado_en) FILTER (WHERE estado = 'pendiente'))), 0) AS edad
             FROM eventos_pendientes
-            WHERE estado = 'pendiente'
         `);
 
-        eventosPendientes.set(Number(pendientes.rows[0].cantidad));
+        const snapshot = pendientes.rows[0];
+        eventosPendientes.set(Number(snapshot.pendiente));
+        for (const state of ['pendiente', 'procesado', 'conflicto']) outboxRows.set({ state }, Number(snapshot[state]));
+        outboxOldest.set(Math.max(0, Number(snapshot.edad)));
+        outboxSnapshot.set(1);
 
         //Procesar cada evento
         for (const evento of resultado.rows) {
+            let published = false;
 
             try {
                 if (evento.payload?.id_evento !== evento.id_evento) {
                     throw new ConflictoEvento(evento.coleccion, evento.id_evento, ['id_evento']);
                 }
+                if (evento.intentos > 0) outboxRetries.inc();
 
                 //Conectar a MongoDB
                 await connectMongoDB();
@@ -62,6 +74,7 @@ async function procesarEventos() {
                     evento.coleccion,
                     evento.payload
                 );
+                published = true;
 
                 //Marcar como procesado
                 await client.query(`
@@ -71,6 +84,7 @@ async function procesarEventos() {
                         ultimo_error = NULL
                     WHERE id_evento = $1
                 `, [evento.id_evento]);
+                outboxAttempts.inc({ result: 'published' });
 
                 console.log(
                     `[OUTBOX] Evento procesado: ${evento.id_evento}`
@@ -79,6 +93,7 @@ async function procesarEventos() {
             } catch (error) {
 
                 const conflicto = error instanceof ConflictoEvento;
+                outboxAttempts.inc({ result: conflicto ? 'conflict' : published ? 'database_error' : 'error' });
                 huboErrores ||= !conflicto;
 
                 //Registrar el error
@@ -105,12 +120,15 @@ async function procesarEventos() {
 
         //Ajustar el tiempo de espera
         if (huboErrores) {
+            outcome = 'retry';
             tiempoEspera = Math.min(tiempoEspera * 2, 60000);
         } else {
             tiempoEspera = 5000;
         }
 
     } catch (error) {
+        outcome = 'error';
+        outboxSnapshot.set(0);
         eventosPendientes.set(NaN);
         if (client) {
             await client.query('ROLLBACK').catch(() => {});
@@ -125,6 +143,7 @@ async function procesarEventos() {
         );
 
     } finally {
+        endCycle({ result: outcome });
 
         if (client) {
             client.release();
