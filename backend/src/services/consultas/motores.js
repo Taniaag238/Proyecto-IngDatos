@@ -24,7 +24,15 @@ async function ejecutar(motor, operacion) {
 function motores({ mysql, postgres, connectMongoDB }) {
     return {
         mysql: (sql, valores = []) => ejecutar('MYSQL', async () => {
-            const [rows] = await mysql.execute({ sql, timeout: 10000 }, valores);
+            const metodo = /\bLIMIT\s+\?/i.test(sql)
+                ? 'query'
+                : 'execute';
+
+            const [rows] = await mysql[metodo](
+                { sql, timeout: 10000 },
+                valores
+            );
+
             return rows;
         }),
         postgres: (sql, valores = []) => ejecutar('POSTGRESQL', async () => {

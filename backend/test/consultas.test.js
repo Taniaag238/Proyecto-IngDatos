@@ -432,3 +432,70 @@ test('compatibilidad: health, sonda de motores, métricas, POST venta y POST sim
     assert.equal((await pedir('/api/ventas', 400, opciones)).codigo, 'SOLICITUD_INVALIDA');
     assert.equal((await pedir('/api/simulaciones/resumen', 500, opciones)).codigo, 'API_KEY_NO_CONFIGURADA');
 });
+
+test('MySQL: LIMIT parametrizado usa query y las demas consultas usan execute', async () => {
+    const { motores } = require('../src/services/consultas/motores');
+    const llamadas = [];
+    const filas = [{ id_categoria: 1, nombre: 'Categoria 1' }];
+
+    const mysqlSimulado = {
+        async execute({ sql, timeout }, valores) {
+            llamadas.push({ metodo: 'execute', sql, timeout, valores });
+
+            if (/\bLIMIT\s+\?/i.test(sql)) {
+                const error = new Error(
+                    'Incorrect arguments to mysqld_stmt_execute'
+                );
+                error.code = 'ER_WRONG_ARGUMENTS';
+                error.errno = 1210;
+                throw error;
+            }
+
+            return [filas];
+        },
+
+        async query({ sql, timeout }, valores) {
+            llamadas.push({ metodo: 'query', sql, timeout, valores });
+            return [filas];
+        }
+    };
+
+    const motor = motores({ mysql: mysqlSimulado });
+
+    const casos = [
+        {
+            sql: 'SELECT COUNT(*) FROM categorias',
+            valores: [],
+            metodo: 'execute'
+        },
+        {
+            sql: 'SELECT * FROM categorias LIMIT 5',
+            valores: [],
+            metodo: 'execute'
+        },
+        {
+            sql: 'SELECT * FROM categorias LIMIT ?',
+            valores: [5],
+            metodo: 'query'
+        },
+        {
+            sql: 'SELECT * FROM categorias WHERE id_categoria > ? ORDER BY id_categoria LIMIT ?',
+            valores: [0, 5],
+            metodo: 'query'
+        }
+    ];
+
+    for (const caso of casos) {
+        const resultado = await motor.mysql(caso.sql, caso.valores);
+
+        assert.deepEqual(resultado, filas);
+        assert.deepEqual(llamadas.at(-1), {
+            metodo: caso.metodo,
+            sql: caso.sql,
+            timeout: 10000,
+            valores: caso.valores
+        });
+    }
+
+    assert.equal(llamadas.length, casos.length);
+});
