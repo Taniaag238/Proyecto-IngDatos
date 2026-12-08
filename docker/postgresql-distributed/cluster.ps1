@@ -30,7 +30,7 @@ function Invoke-Psql([string]$SQL) {
     $result
 }
 function Require-Stopped {
-    if (@(Invoke-Compose ps --status running --services).Count) { throw "Stop $service first." }
+    if (@(Invoke-Compose ps --status running --services | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) { throw "Stop $service first." }
 }
 function Confirm-LanWriter([string]$Target) {
     if (!$Target) { throw 'Specify -Writer with the authorized PostgreSQL node.' }
