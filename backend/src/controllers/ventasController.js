@@ -149,15 +149,12 @@ async function crearVenta(req, res) {
         if (erroresNegocio.includes(error.codigo)) {
             try {
                 await erroresService.registrarErrorNegocio(error, req.body);
-            } catch (errorRegistro) {
-                console.error(
-                    'No fue posible registrar el error de negocio:',
-                    errorRegistro.message
-                );
+            } catch {
+                console.error('No fue posible registrar el error de negocio.');
             }
         }
        
-        console.error('Error al procesar la venta:', error.message);
+        console.error('Error al procesar la venta:', res.locals.resultadoMetrica);
 
         return responderError(
             res,

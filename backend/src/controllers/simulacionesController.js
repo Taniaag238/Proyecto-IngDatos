@@ -1,4 +1,5 @@
 const simulacionesService = require('../services/simulacionesService');
+const { uuid } = require('../services/ejecucionesSimulador');
 
 // Respuesta estandarizada para errores
 function responderError(res, status, codigo, mensaje) {
@@ -25,6 +26,11 @@ function validarResumen(datos) {
         p50_ms,
         p95_ms
     } = datos;
+
+    if (Object.hasOwn(datos, 'id_ejecucion') &&
+        (typeof datos.id_ejecucion !== 'string' || !uuid.test(datos.id_ejecucion))) {
+        return 'El identificador de ejecución debe ser un UUID v4.';
+    }
 
     if (!Number.isInteger(total) || total < 1) {
         return 'El total debe ser un entero positivo.';
@@ -87,7 +93,7 @@ async function registrarResumen(req, res) {
 
     } catch (error) {
 
-        console.error('Error al guardar el resumen:', error.message);
+        console.error('No fue posible guardar el resumen de simulación.');
 
         return responderError(
             res,

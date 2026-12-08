@@ -26,12 +26,8 @@ async function registrarErrorNegocio(error, datos) {
 
         console.log('Error de negocio registrado en MongoDB.');
 
-    } catch (errorMongo) {
-
-        console.error(
-            'No fue posible registrar el error en MongoDB:',
-            errorMongo.message
-        );
+    } catch {
+        console.error('No fue posible registrar el error en MongoDB.');
     }
 }
 
