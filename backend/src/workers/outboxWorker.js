@@ -111,7 +111,7 @@ async function procesarEventos() {
 
                 console.error(
                     `[OUTBOX] Error en ${evento.id_evento}:`,
-                    error.message
+                    conflicto ? 'conflicto' : 'publicación sin confirmar'
                 );
             }
         }
@@ -137,10 +137,7 @@ async function procesarEventos() {
         //Aumentar espera si falla el procesamiento general
         tiempoEspera = Math.min(tiempoEspera * 2, 60000);
 
-        console.error(
-            '[OUTBOX] Error al procesar eventos:',
-            error.message
-        );
+        console.error('[OUTBOX] Error al procesar eventos.');
 
     } finally {
         endCycle({ result: outcome });

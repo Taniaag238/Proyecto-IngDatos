@@ -1,15 +1,22 @@
 const express = require('express');
-const cors = require('cors');
+const { accesoNavegador, loopback } = require('./middlewares/accesoNavegador');
 const databaseRoutes = require('./routes/databaseRoutes');
 const app = express();
 const ventasRoutes = require('./routes/ventasRoutes');
 const { register, httpRequests, httpDuration } = require('./metrics/metrics');
 const { refreshDatabaseMetrics } = require('./metrics/connections');
-const simulacionesRoutes = require('./routes/simulacionesRoutes');
+const { crearRutasSimulaciones } = require('./routes/simulacionesRoutes');
+const { ejecuciones } = require('./services/ejecucionesSimulador');
+const { consultasRoutes } = require('./routes/consultasRoutes');
+const { monitoreoRoutes } = require('./routes/monitoreoRoutes');
+const { frontendRoutes } = require('./routes/frontendRoutes');
+const mysql = require('./database/mysql');
+const postgres = require('./database/postgresql');
+const { connectMongoDB } = require('./database/mongodb');
 
 // Middlewares
 const monitoredPaths = new Set(['/', '/api/health', '/api/ventas', '/api/simulaciones/resumen',
-    '/api/database/mysql', '/api/database/postgresql', '/api/database/mongodb']);
+    '/api/database/mysql', '/api/database/postgresql', '/api/database/mongodb', '/api/monitoreo/resumen']);
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 app.use((req, res, next) => {
     const path = req.path.toLowerCase().replace(/\/$/, '') || '/';
@@ -24,7 +31,6 @@ app.use((req, res, next) => {
     next();
 });
 if (process.env.API_LOCAL_ONLY === '1') {
-    const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
     const metricsAddress = process.env.API_METRICS_ADDRESS || '192.168.3.101';
     app.use((req, res, next) => {
         if (loopback.has(req.socket.remoteAddress)) return next();
@@ -32,8 +38,17 @@ if (process.env.API_LOCAL_ONLY === '1') {
         res.sendStatus(403);
     });
 }
-app.use(cors());
+app.use(accesoNavegador);
 app.use(express.json({ limit: '16kb' }));
+app.use((error, req, res, next) => {
+    if (error.type === 'entity.parse.failed') return res.status(400).json({
+        ok: false, codigo: 'JSON_INVALIDO', mensaje: 'El cuerpo de la solicitud no contiene JSON válido.'
+    });
+    if (error.type === 'entity.too.large') return res.status(413).json({
+        ok: false, codigo: 'SOLICITUD_DEMASIADO_GRANDE', mensaje: 'La solicitud supera el tamaño permitido.'
+    });
+    return next(error);
+});
 
 // Endpoint de metricas para Prometheus
 app.get('/metrics', async (req, res) => {
@@ -58,6 +73,9 @@ app.get('/api/health', (req, res) => {
 // Rutas para comprobar conexiones
 app.use('/api/database', databaseRoutes);
 app.use('/api/ventas', ventasRoutes);
-app.use('/api/simulaciones', simulacionesRoutes);
+app.use('/api/simulaciones', crearRutasSimulaciones({ ejecuciones, connectMongoDB }));
+app.use('/api/monitoreo', monitoreoRoutes());
+app.use('/api', consultasRoutes({ mysql, postgres, connectMongoDB }));
+if (process.env.NEXO_SERVIR_FRONTEND === '1') app.use('/nexo', frontendRoutes());
 
 module.exports = app;
