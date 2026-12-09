@@ -5,7 +5,8 @@ services:
     image: mysql:8.4
     container_name: ventas-mysql-distributed
     hostname: mysql-${NODE_ID}.gr.test
-    mem_limit: 768m
+    mem_limit: "${MYSQL_MEM_LIMIT:?use cluster.ps1}"
+    memswap_limit: "${MYSQL_MEMSWAP_LIMIT:?use cluster.ps1}"
     cpus: 1.5
     extra_hosts:
       - "${MYSQL_GR_PEER1_HOST:?use cluster.ps1}=${MYSQL_GR_PEER1_IP:?use cluster.ps1}"

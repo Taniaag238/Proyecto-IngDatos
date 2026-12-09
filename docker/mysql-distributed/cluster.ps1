@@ -45,6 +45,8 @@ $composeEnv = @{
     MYSQL_GR_PEER2_HOST="mysql-$($peers[1]).gr.test"
     MYSQL_GR_PEER2_IP=$settings["PC$($peers[1])_IP"]
     MYSQL_GR_WEIGHT=@{'1'='80';'2'='60';'3'='50'}[$id]
+    MYSQL_MEM_LIMIT=@{'1'='1024m';'2'='1024m';'3'='1280m'}[$id]
+    MYSQL_MEMSWAP_LIMIT=@{'1'='1792m';'2'='1792m';'3'='2048m'}[$id]
 }
 foreach ($key in $settings.Keys) {
     if (!$composeEnv.ContainsKey($key)) { $composeEnv[$key] = $settings[$key] }

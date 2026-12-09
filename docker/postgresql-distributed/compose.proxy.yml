@@ -5,7 +5,8 @@ services:
     init: true
     container_name: ventas-haproxy-distributed
     restart: "no"
-    mem_limit: 96m
+    mem_limit: 160m
+    memswap_limit: 256m
     cpus: 0.5
 
     build:
