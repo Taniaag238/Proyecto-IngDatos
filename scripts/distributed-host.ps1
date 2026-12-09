@@ -12,11 +12,11 @@ $ports = [ordered]@{
     'Monitoring' = @{ Ports = @(9469,9182); Sources = @('192.168.3.101') }
 }
 if ($PC -eq 1) {
-    $ports.MongoRouter = @{ Ports = @(27431); Sources = @('192.168.3.101') }
+    $ports.MongoRouter = @{ Ports = @(27431); Sources = $peerIPs }
     $ports.BackendMetrics = @{ Ports = @(3000); Sources = @('192.168.3.101') }
 } else {
     $ports.PostgreSQL = @{ Ports = @(5433); Sources = @('192.168.3.101', "192.168.3.10$(5-$PC)", $ip) }
-    if ($PC -eq 2) { $ports.MongoRouter = @{ Ports = @(27432); Sources = @('192.168.3.101','192.168.3.102') } }
+    if ($PC -eq 2) { $ports.MongoRouter = @{ Ports = @(27432); Sources = $peerIPs } }
 }
 
 function Invoke-Docker {

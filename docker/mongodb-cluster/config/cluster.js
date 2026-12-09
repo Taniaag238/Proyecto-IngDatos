@@ -211,8 +211,11 @@ function auditRouter(connection) {
     const shards = assertOk(admin.runCommand({ listShards: 1 })).shards;
     for (const id of ['shardA', 'shardB']) {
         const expected = settings[id].split(',').sort().join(',');
-        const [set, hosts] = (shards.find(shard => shard._id === id)?.host || '').split('/');
-        if (shards.length !== 2 || set !== id || hosts?.split(',').sort().join(',') !== expected) {
+        const shard = shards.find(shard => shard._id === id);
+        const host = shard && shard.host;
+        const [set, hosts, extra] = typeof host === 'string' ? host.split('/') : [];
+        if (shards.length !== 2 || set !== id || !hosts || extra !== undefined ||
+            hosts.split(',').sort().join(',') !== expected) {
             throw new Error(`Unexpected shard membership: ${id}`);
         }
     }
