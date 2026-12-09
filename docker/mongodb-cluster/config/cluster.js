@@ -8,6 +8,7 @@ const settings = {
 const name = 'ventas_eventos';
 const events = ['eventos_ventas', 'auditoria', 'cambios_inventario'];
 const collections = [...events, 'simulaciones', 'errores_sistema'];
+const publisherRole = 'ventasPublisher';
 const wc = { w: 'majority', wtimeout: 10000 };
 const passwords = {
     labAdmin: env.MONGO_ADMIN_PASSWORD, ventasApp: env.MONGO_APP_PASSWORD,
@@ -124,22 +125,90 @@ function validateIds(target, collection) {
     if (invalid || duplicate) throw new Error(`Invalid or duplicate id_evento in ${collection}`);
 }
 
+function publisherPrivileges(legacy = false) {
+    return collections.map(collection => ({
+        resource: { db: name, collection },
+        actions: events.includes(collection) || (collection === 'simulaciones' && !legacy)
+            ? ['find', 'insert', 'update'] : ['insert']
+    }));
+}
+
+function privilegeKey(privileges) {
+    return privileges.map(({ resource, actions }) => JSON.stringify([
+        Object.entries(resource).sort(), [...actions].sort()
+    ])).sort().join('\n');
+}
+
+function publisherPermissions(connection, action) {
+    const admin = getAdmin(connection);
+    if (assertOk(admin.runCommand({ hello: 1 })).msg !== 'isdbgrid') throw new Error('Expected Mongos');
+    const role = assertOk(admin.runCommand({ rolesInfo: publisherRole, showPrivileges: true })).roles[0];
+    const user = assertOk(admin.runCommand({ usersInfo: 'ventasApp', showPrivileges: true })).users[0];
+    const publisher = local('ventasApp');
+    const effective = assertOk(getAdmin(publisher).runCommand({ connectionStatus: 1, showPrivileges: true })).authInfo;
+    printjson({
+        role: role && { role: role.role, db: role.db, roles: role.roles, privileges: role.privileges },
+        user: user && { user: user.user, db: user.db, roles: user.roles, privileges: user.inheritedPrivileges },
+        effective
+    });
+    if (action === 'publisher-inspect') return;
+
+    const desired = privilegeKey(publisherPrivileges());
+    const previous = privilegeKey(publisherPrivileges(true));
+    if (!role || role.roles.length || user?.roles.length !== 1 ||
+        user.roles[0].role !== publisherRole || user.roles[0].db !== 'admin' ||
+        effective.authenticatedUsers.length !== 1 || effective.authenticatedUsers[0].user !== 'ventasApp' ||
+        effective.authenticatedUsers[0].db !== 'admin') {
+        throw new Error('Unexpected publisher role or user assignment');
+    }
+    const current = privilegeKey(role.privileges);
+    const assigned = privilegeKey(user.inheritedPrivileges);
+    const observed = privilegeKey(effective.authenticatedUserPrivileges);
+    if (action === 'publisher-update') {
+        if (current === desired && assigned === desired && observed === desired) {
+            print('Publisher role already current');
+            return;
+        }
+        if (current !== previous || assigned !== previous || observed !== previous) {
+            throw new Error('Unexpected publisher privileges; review before updating');
+        }
+        const result = assertOk(admin.runCommand({ updateRole: publisherRole, privileges: publisherPrivileges(), writeConcern: wc }));
+        if (result.writeConcernError) throw new Error('Publisher update majority confirmation failed; inspect before retrying');
+        print('Publisher role updated');
+        return;
+    }
+
+    if (current !== desired || assigned !== desired || observed !== desired) {
+        throw new Error('Publisher privileges differ from expected');
+    }
+    const target = publisher.getDB(name);
+    const filter = { _id: new ObjectId() };
+    target.simulaciones.countDocuments({}, { maxTimeMS: 10000 });
+    target.simulaciones.find(filter).limit(1).maxTimeMS(10000).toArray();
+    const id = env.LAB_SUMMARY_ID;
+    const summary = target.simulaciones.findOne(id ? { _id: new ObjectId(id) } : filter);
+    if (id && !summary) throw new Error('Expected simulation summary was not found');
+    // Explain checks authorization for the enclosed command without writing documents.
+    const explain = command => assertOk(target.runCommand({ explain: command, verbosity: 'queryPlanner' }));
+    explain({ update: 'simulaciones', updates: [
+        { q: filter, u: { $setOnInsert: { fecha: new Date() } }, upsert: true }
+    ] });
+    expectUnauthorized(() => explain({ delete: 'simulaciones', deletes: [{ q: filter, limit: 1 }] }), 'publisher delete of simulations');
+    expectUnauthorized(() => target.errores_sistema.findOne(filter), 'publisher read of errors');
+    expectUnauthorized(() => assertOk(getAdmin(publisher).runCommand({ listShards: 1 })), 'publisher listShards');
+    print('Publisher permissions verified');
+}
+
 function prepareDatabase(connection) {
     db = connection.getDB(name);
     for (const collection of events) validateIds(db, collection);
     load('/schema/init.js');
     const admin = getAdmin(connection);
-    const role = 'ventasPublisher';
-    if (!admin.getRole(role)) {
-        admin.createRole({
-            role, roles: [], privileges: collections.map(collection => ({
-                resource: { db: name, collection },
-                actions: events.includes(collection) ? ['find', 'insert', 'update'] : ['insert']
-            }))
-        }, wc);
+    if (!admin.getRole(publisherRole)) {
+        admin.createRole({ role: publisherRole, roles: [], privileges: publisherPrivileges() }, wc);
     }
     const roles = {
-        ventasApp: [{ role, db: 'admin' }],
+        ventasApp: [{ role: publisherRole, db: 'admin' }],
         ventasLoader: [{ role: 'readWrite', db: name }],
         ventasDiag: [{ role: 'clusterMonitor', db: 'admin' }, { role: 'read', db: name }]
     };
@@ -266,15 +335,17 @@ function auditRouter(connection) {
         printjson({ collection, directed, scatter, query,
             matchingIds: col.find(query).sort({ id_evento: 1 }).toArray().map(doc => doc.id_evento) });
     }
+    publisherPermissions(connection, 'publisher-verify');
     verifyPermissions();
 }
 
+function expectUnauthorized(operation, label) {
+    try { operation(); }
+    catch (error) { if (error.code === 13) return; throw error; }
+    throw new Error(`Unexpected permission: ${label}`);
+}
+
 function verifyPermissions() {
-    function unauthorized(operation, label) {
-        try { operation(); }
-        catch (error) { if (error.code === 13) return; throw error; }
-        throw new Error(`Unexpected permission: ${label}`);
-    }
     const filter = { id_evento: `permission-probe:${UUID()}` };
     const update = { $set: { tipo: 'PERMISSION_PROBE' } };
     const publisher = local('ventasApp');
@@ -286,12 +357,11 @@ function verifyPermissions() {
         if (eventsFor(client).updateOne(filter, update, { writeConcern: wc }).matchedCount !== 0) {
             throw new Error('Permission probe unexpectedly matched a document');
         }
-        unauthorized(() => assertOk(getAdmin(client).runCommand({ listShards: 1 })), 'listShards');
+        expectUnauthorized(() => assertOk(getAdmin(client).runCommand({ listShards: 1 })), 'listShards');
     }
     assertOk(getAdmin(diag).runCommand({ serverStatus: 1 }));
-    unauthorized(() => eventsFor(diag).updateOne(filter, update), 'diagnostic update');
-    unauthorized(() => local().getDB(name).getCollection(events[0]).findOne(filter), 'anonymous read');
-    unauthorized(() => publisher.getDB(name).simulaciones.findOne({}), 'publisher read of simulations');
+    expectUnauthorized(() => eventsFor(diag).updateOne(filter, update), 'diagnostic update');
+    expectUnauthorized(() => local().getDB(name).getCollection(events[0]).findOne(filter), 'anonymous read');
     print('Permissions verified');
 }
 
@@ -346,7 +416,11 @@ try {
         const connection = env.LAB_SET === 'router'
             ? local('labAdmin', majorityReads ? '&readConcernLevel=majority' : '')
             : replicaConnection(env.LAB_SET);
-        if (action === 'prepare') prepareDatabase(connection);
+        if (['publisher-inspect', 'publisher-update', 'publisher-verify'].includes(action)) {
+            if (env.LAB_SET !== 'router') throw new Error('Publisher actions require a router');
+            publisherPermissions(connection, action);
+        }
+        else if (action === 'prepare') prepareDatabase(connection);
         else if (action === 'verify') verifyDatabase(connection);
         else if (action === 'snapshot') {
             const target = connection.getDB(name);

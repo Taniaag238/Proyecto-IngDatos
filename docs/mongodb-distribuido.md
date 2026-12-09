@@ -145,3 +145,68 @@ node $t simulation ID_IMPRESO_POR_EL_SIMULADOR
 - `config/start.sh` arranca los procesos con keyFile y `config/cluster.js` inicializa, verifica salud, distribuye y audita.
 - `tests/distributed.js` observa disponibilidad, sondea rutas y comprueba la integración. `tests/monitor-majority.js` registra confirmaciones del backend durante la prueba.
 - Se validó el arranque local parcial y se verificó estáticamente la configuración distribuida. Quedan pendientes las pruebas físicas de red, inicialización, datos, fallos, integración y rendimiento. Los mínimos de MongoDB se calcularon a partir de los límites. La capacidad conjunta de los demás servicios depende de la asignación final por equipo.
+## Actualización de permisos de simulaciones
+
+Coloca la versión corregida de `distributed.ps1` y `config/cluster.js` en la copia del repositorio usada por el Compose de PC1 y PC2. Los routers montan `config` en `/lab` y leen el script en cada ejecución. Desde la raíz del repositorio, ejecuta en PC2:
+
+```powershell
+$mongo = @{PC=2; Project='ventas-mongo-dist-pc2'; EnvFile='docker/mongodb-cluster/.env.distributed'; StaticPeers=$true}
+& .\docker\mongodb-cluster\distributed.ps1 @mongo -Action InspectPublisherRole
+```
+
+Confirma que `ventasApp@admin` solo tenga `ventasPublisher@admin`, que el rol carezca de roles heredados y que `simulaciones` tenga `insert` en el estado anterior. Las tres colecciones de eventos deben tener `find`, `insert`, `update`, y `errores_sistema` debe tener solo `insert`. Con la revisión autorizada, ejecuta una vez en PC2:
+
+```powershell
+& .\docker\mongodb-cluster\distributed.ps1 @mongo -Action UpdatePublisherRole
+& .\docker\mongodb-cluster\distributed.ps1 @mongo -Action VerifyPublisherRole
+```
+
+El cambio se escribe con confirmación de mayoría. Si el rol ya está actualizado, la acción termina sin escribir. Si detecta otro estado, se detiene para revisión. Evita cambios concurrentes al rol durante la operación. Un error de confirmación de mayoría puede dejar el resultado indeterminado. En ese caso, inspecciona ambos routers antes de reintentar. En PC1, comprueba el mismo rol compartido:
+
+```powershell
+$mongo = @{PC=1; Project='ventas-mongo-dist-pc1'; EnvFile='docker/mongodb-cluster/.env.distributed'; StaticPeers=$true}
+& .\docker\mongodb-cluster\distributed.ps1 @mongo -Action VerifyPublisherRole
+```
+
+Espera `Publisher permissions verified` en ambos. Si router1 todavía muestra los permisos anteriores, vuelve a verificar tras la propagación de la caché de autorización. Esta acción comprueba la lista exacta de permisos y prueba lecturas de `simulaciones`. Con `explain` comprueba que se autoriza el upsert y se rechaza el borrado de `simulaciones` sin escribir documentos. También exige código 13 al intentar leer `errores_sistema` o listar shards como `ventasApp`.
+
+En PC1, comprueba que el GET local devuelve HTTP 200 y busca el resumen por su `id_ejecucion` en el historial paginado:
+
+```powershell
+$historial = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3000/api/simulaciones
+$historial.StatusCode
+$historial.Content | ConvertFrom-Json
+```
+
+Para comprobar la publicación, usa el JSON original completo de la ejecución con su UUID original en `resumen-original.json`, desde la raíz del repositorio en PC1. Cada POST puede insertar el resumen si falta. Repetir el mismo POST con ese UUID debe devolver el mismo ID. Si falta el JSON original o su UUID, deja pendiente la republicación de esa ejecución. La CLI no guarda por sí sola ese JSON ni imprime el UUID del resumen en su salida final.
+
+```powershell
+@'
+const { readFileSync } = require('node:fs');
+const { parse } = require('./simulator/node_modules/dotenv');
+const axios = require('./simulator/node_modules/axios');
+const { publicarResumen } = require('./simulator/ejecutor');
+
+async function verificar() {
+    const resumen = JSON.parse(readFileSync('resumen-original.json', 'utf8'));
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(resumen.id_ejecucion)) {
+        throw new Error('UUID original requerido');
+    }
+    const { SIMULADOR_API_KEY: clave } = parse(readFileSync('backend/.env.distributed'));
+    if (!clave) throw new Error('Clave de simulador ausente');
+    const post = (ruta, datos, opciones) => axios.post('http://127.0.0.1:3000' + ruta, datos,
+        { ...opciones, maxRedirects: 0 });
+    const id = await publicarResumen(post, resumen, clave);
+    const repetido = await publicarResumen(post, resumen, clave);
+    if (!/^[0-9a-f]{24}$/i.test(id) || id !== repetido) throw new Error('ID inconsistente');
+    console.log(`HTTP 201 y mismo id_simulacion en ambos POST: ${id}`);
+}
+
+verificar().catch(error => {
+    console.error('Fallo al verificar el resumen. HTTP', error.response?.status ?? 'sin respuesta válida');
+    process.exitCode = 1;
+});
+'@ | node
+```
+
+Con el ID devuelto, en PC1 y PC2 ejecuta `& .\docker\mongodb-cluster\distributed.ps1 @mongo -Action VerifyPublisherRole -SummaryId '<id_simulacion>'` usando la configuración `$mongo` de cada PC. Vuelve a consultar el historial en PC1 y confirma que contiene una sola entrada con ese ID. Los POST del ejemplo solo invocan la ruta de resumen.

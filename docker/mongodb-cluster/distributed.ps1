@@ -1,12 +1,13 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Config','Inventory','StartMembers','StartRouter','Preflight','InitSets','InitRouter','Health','Distribute','Verify','Snapshot','Primary','StartNode','StopNode','StopRouter','StopMembers')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Config','Inventory','StartMembers','StartRouter','Preflight','InitSets','InitRouter','Health','Distribute','Verify','Snapshot','Primary','StartNode','StopNode','StopRouter','StopMembers','InspectPublisherRole','UpdatePublisherRole','VerifyPublisherRole')][string]$Action,
     [Parameter(Mandatory)][ValidateRange(1,3)][int]$PC,
     [Parameter(Mandatory)][ValidatePattern('^ventas-mongo-dist-[a-z0-9-]+$')][string]$Project,
     [Parameter(Mandatory)][string]$EnvFile,
     [string]$Context='desktop-linux',
     [switch]$StaticPeers,
     [string]$Node,
+    [ValidatePattern('^[0-9a-fA-F]{24}$')][string]$SummaryId,
     [ValidateSet('configLab','shardA','shardB')][string]$Set='shardA'
 )
 $ErrorActionPreference='Stop'
@@ -24,8 +25,9 @@ function Invoke-Compose {
 }
 function Invoke-Mongo($Service,$Command,$ReplicaSet='router') {
     $port=$compose.services.$Service.command[1]
-    Invoke-Compose exec -T -e LAB_CREATE_MONITOR=1 -e "LAB_ACTION=$Command" -e "LAB_SET=$ReplicaSet" -e "LAB_PORT=$port" `
-        $Service mongosh --nodb --quiet --file /lab/cluster.js
+    $options=@('exec','-T','-e','LAB_CREATE_MONITOR=1','-e',"LAB_ACTION=$Command",'-e',"LAB_SET=$ReplicaSet",'-e',"LAB_PORT=$port")
+    if($Command -eq 'publisher-verify' -and $SummaryId){$options+=@('-e',"LAB_SUMMARY_ID=$SummaryId")}
+    Invoke-Compose @options $Service mongosh --nodb --quiet --file /lab/cluster.js
 }
 function Test-LanAddress([string]$Value) {
     $ip=$null
@@ -118,7 +120,7 @@ if($Action -in 'StartMembers','StartRouter','StartNode'){
     }
 }
 if($Action -in 'InitSets','InitRouter','Distribute' -and $PC -ne 1){throw 'Run this action on PC1'}
-if($Action -in 'StartRouter','Verify','Snapshot' -and $PC -eq 3){throw 'This action requires a local Mongos'}
+if($Action -in 'StartRouter','Verify','Snapshot','InspectPublisherRole','UpdatePublisherRole','VerifyPublisherRole' -and $PC -eq 3){throw 'This action requires a local Mongos'}
 if($Action -in 'StartNode','StopNode' -and $Node -notin $localNodes){throw 'Specify a node assigned to this PC'}
 
 switch($Action){
@@ -161,6 +163,9 @@ switch($Action){
     }
     Distribute { Invoke-Mongo router1 distribute }
     Verify { Invoke-Mongo $router audit }
+    InspectPublisherRole { Invoke-Mongo $router publisher-inspect }
+    UpdatePublisherRole { Invoke-Mongo $router publisher-update }
+    VerifyPublisherRole { Invoke-Mongo $router publisher-verify }
     Snapshot { Invoke-Mongo $router snapshot }
     StartNode { Invoke-Compose start $Node }
     StopNode { Invoke-Compose stop -t 120 $Node }
