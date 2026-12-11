@@ -1,38 +1,42 @@
+//CONEXION DEL BACK
 
 const { MongoClient } = require('mongodb');
 
-const uri = process.env.MONGO_URI;
-const client = new MongoClient(uri);
+let client;
+let connectionPromise;
 
-let database;
-
-async function connectMongoDB() {
-    if (!database) {
-        await client.connect();
-
-        database = client.db(process.env.MONGO_DATABASE);
-
-        console.log('MongoDB conectado correctamente');
+function connectMongoDB() {
+    if (!connectionPromise) {
+        const candidate = new MongoClient(process.env.MONGO_URI, {
+            serverSelectionTimeoutMS: 5000,
+            connectTimeoutMS: 3000,
+            socketTimeoutMS: 15000,
+            maxPoolSize: 12
+        });
+        connectionPromise = candidate.connect()
+            .then(() => {
+                client = candidate;
+                return client.db(process.env.MONGO_DATABASE);
+            })
+            .catch(async error => {
+                await candidate.close().catch(() => {});
+                connectionPromise = undefined;
+                throw error;
+            });
     }
-
-    return database;
+    return connectionPromise;
 }
 
 function getMongoDB() {
-    if (!database) {
-        throw new Error('MongoDB no está conectado');
-    }
-
-    return database;
+    if (!client) throw new Error('MongoDB no disponible');
+    return client.db(process.env.MONGO_DATABASE);
 }
 
 async function closeMongoDB() {
-    await client.close();
-    database = null;
+    await connectionPromise?.catch(() => {});
+    if (client) await client.close();
+    client = undefined;
+    connectionPromise = undefined;
 }
 
-module.exports = {
-    connectMongoDB,
-    getMongoDB,
-    closeMongoDB
-};
+module.exports = { connectMongoDB, getMongoDB, closeMongoDB };

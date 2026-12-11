@@ -1,0 +1,425 @@
+{
+  "uid": "ventas-postgres",
+  "title": "PostgreSQL y Streaming Replication",
+  "tags": [
+    "ventas"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilidad PostgreSQL",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "0 = caído. Sin serie = target ausente o métrica no recolectada.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Sin datos",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operativo",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_exporter_target_up{engine=\"postgresql\"}",
+          "legendFormat": "{{target}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Roles y streaming",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_postgres_primary",
+          "legendFormat": "{{target}} ? primary",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_postgres_standby",
+          "legendFormat": "{{target}} ? standby",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_postgres_receiver_streaming",
+          "legendFormat": "{{target}} ? receiver_streaming",
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "ventas_postgres_streaming_replicas",
+          "legendFormat": "{{target}} ? streaming_replicas",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Conexiones, consultas y bloqueos",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_postgres_connections",
+          "legendFormat": "{{target}} ? connections",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "ventas_postgres_active_queries",
+          "legendFormat": "{{target}} ? active_queries",
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "ventas_postgres_locked_sessions",
+          "legendFormat": "{{target}} ? locked_sessions",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Transacciones confirmadas",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_postgres_xact_commit_total[5m])",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Rollbacks y deadlocks",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ventas_postgres_xact_rollback_total[5m])",
+          "legendFormat": "{{target}} ? rollbacks",
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "rate(ventas_postgres_deadlocks_total[5m])",
+          "legendFormat": "{{target}} ? deadlocks",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Tamaño de la base",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_postgres_database_bytes",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Retraso WAL en bytes",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_postgres_wal_lag_bytes",
+          "legendFormat": "{{target}} · {{perspective}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Retraso temporal de replay",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_postgres_replay_lag_seconds",
+          "legendFormat": "{{target}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HAProxy y servidor escritor",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "0 = caído. Sin serie = target ausente o métrica no recolectada.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Sin datos",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Caído",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Operativo",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "haproxy_server_status{proxy=\"postgres_writer\",state=\"UP\"}",
+          "legendFormat": "{{server}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    }
+  ]
+}

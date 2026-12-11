@@ -1,0 +1,12 @@
+services:
+  prometheus:
+    networks: [default, postgresql_proxy]
+  exporter:
+    networks: [default, mysql_proxy]
+networks:
+  postgresql_proxy:
+    external: true
+    name: ventas-postgresql-proxy-distributed_proxy_network
+  mysql_proxy:
+    external: true
+    name: ventas-mysql-distributed_mysql_network

@@ -1,0 +1,38 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="backend",instance="fixture"}'
+        values: '1 0 0 0 0 0 1 1'
+      - series: 'ventas_outbox_rows{job="backend",instance="fixture",state="conflicto"}'
+        values: '0 2 2 2 2 2 2 2'
+      - series: 'ventas_outbox_snapshot_up{job="backend",instance="fixture"}'
+        values: '1 1 1 1 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: ServicioNoDisponible
+        exp_alerts:
+          - exp_labels:
+              job: backend
+              instance: fixture
+              severity: critical
+            exp_annotations:
+              summary: Un endpoint configurado dejó de responder
+      - eval_time: 1m30s
+        alertname: ServicioNoDisponible
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: OutboxConflictos
+        exp_alerts:
+          - exp_labels:
+              job: backend
+              instance: fixture
+              state: conflicto
+              severity: warning
+            exp_annotations:
+              summary: Hay eventos en conflicto fuera de los reintentos automáticos
+      - eval_time: 1m30s
+        alertname: OutboxConflictos
+        exp_alerts: []

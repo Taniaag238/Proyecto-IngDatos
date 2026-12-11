@@ -4,7 +4,7 @@ const router = express.Router();
 
 const mysql = require('../database/mysql');
 const postgres = require('../database/postgresql');
-const { getMongoDB } = require('../database/mongodb');
+const { connectMongoDB } = require('../database/mongodb');
 
 // VERIFICAR MYSQL
 router.get('/mysql', async (req, res) => {
@@ -19,8 +19,7 @@ router.get('/mysql', async (req, res) => {
     } catch (error) {
         res.status(500).json({
             database: 'MySQL',
-            status: 'error',
-            message: error.message
+            status: 'error'
         });
     }
 });
@@ -38,8 +37,7 @@ router.get('/postgresql', async (req, res) => {
     } catch (error) {
         res.status(500).json({
             database: 'PostgreSQL',
-            status: 'error',
-            message: error.message
+            status: 'error'
         });
     }
 });
@@ -47,7 +45,7 @@ router.get('/postgresql', async (req, res) => {
 // VERIFICAR MONGODB
 router.get('/mongodb', async (req, res) => {
     try {
-        const database = getMongoDB();
+        const database = await connectMongoDB();
 
         await database.command({ ping: 1 });
 
@@ -59,8 +57,7 @@ router.get('/mongodb', async (req, res) => {
     } catch (error) {
         res.status(500).json({
             database: 'MongoDB',
-            status: 'error',
-            message: error.message
+            status: 'error'
         });
     }
 });

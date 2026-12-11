@@ -1,0 +1,47 @@
+#COMUNICACION ENTRE LOS MIEMBROS DE LAS TRES PC
+
+x-pc1-peers: &pc1
+  - "cfg2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+  - "a2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+  - "b2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+  - "cfg3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+  - "a3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+  - "b3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+x-pc2-peers: &pc2
+  - "cfg1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "a1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "b1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "cfg3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+  - "a3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+  - "b3.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC3_IP:?required}"
+x-pc3-peers: &pc3
+  - "cfg1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "a1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "b1.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC1_IP:?required}"
+  - "cfg2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+  - "a2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+  - "b2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
+
+services:
+  cfg1:
+    extra_hosts: *pc1
+  a1:
+    extra_hosts: *pc1
+  b1:
+    extra_hosts: *pc1
+  router1:
+    extra_hosts: *pc1
+  cfg2:
+    extra_hosts: *pc2
+  a2:
+    extra_hosts: *pc2
+  b2:
+    extra_hosts: *pc2
+  router2:
+    extra_hosts: *pc2
+  cfg3:
+    extra_hosts: *pc3
+  a3:
+    extra_hosts: *pc3
+  b3:
+    extra_hosts: *pc3

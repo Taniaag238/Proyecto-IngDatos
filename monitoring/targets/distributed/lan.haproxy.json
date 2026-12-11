@@ -1,0 +1,10 @@
+[
+  {
+    "targets": [
+      "haproxy:9404"
+    ],
+    "labels": {
+      "site": "pc1"
+    }
+  }
+]

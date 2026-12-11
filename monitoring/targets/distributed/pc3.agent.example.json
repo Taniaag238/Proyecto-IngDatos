@@ -1,0 +1,52 @@
+{
+  "targets": [
+    {
+      "engine": "mysql",
+      "name": "mysql3",
+      "set": "mysql-ventas",
+      "group": true,
+      "connection": {
+        "host": "192.168.3.103",
+        "port": 3307,
+        "user": "proxysql_monitor",
+        "password": "<secreto>",
+        "ssl": {
+          "rejectUnauthorized": false
+        }
+      }
+    },
+    {
+      "engine": "mongodb",
+      "name": "cfg3",
+      "mode": "replica",
+      "set": "configLab",
+      "uri": "mongodb://ventasMonitor:<secreto_codificado>@192.168.3.103:27019/?authSource=admin"
+    },
+    {
+      "engine": "mongodb",
+      "name": "a3",
+      "mode": "replica",
+      "set": "shardA",
+      "uri": "mongodb://ventasMonitor:<secreto_codificado>@192.168.3.103:27118/?authSource=admin"
+    },
+    {
+      "engine": "mongodb",
+      "name": "b3",
+      "mode": "replica",
+      "set": "shardB",
+      "uri": "mongodb://ventasMonitor:<secreto_codificado>@192.168.3.103:27218/?authSource=admin"
+    },
+    {
+      "engine": "postgresql",
+      "name": "pg2",
+      "set": "pg-ventas",
+      "connection": {
+        "host": "192.168.3.103",
+        "port": 5433,
+        "user": "ventas_monitor",
+        "password": "<secreto>",
+        "database": "ventas_operaciones"
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+# CONFIGURACION DE CONTENDORES PUERTOS VOLUMENES Y RECURSOS
+
+name: ventas-mysql-distributed
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: ventas-mysql-distributed
+    hostname: mysql-${NODE_ID}.gr.test
+    mem_limit: "${MYSQL_MEM_LIMIT:?use cluster.ps1}"
+    memswap_limit: "${MYSQL_MEMSWAP_LIMIT:?use cluster.ps1}"
+    cpus: 1.5
+    extra_hosts:
+      - "${MYSQL_GR_PEER1_HOST:?use cluster.ps1}=${MYSQL_GR_PEER1_IP:?use cluster.ps1}"
+      - "${MYSQL_GR_PEER2_HOST:?use cluster.ps1}=${MYSQL_GR_PEER2_IP:?use cluster.ps1}"
+    restart: unless-stopped
+    stop_grace_period: 120s
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_INITDB_SKIP_TZINFO: "1"
+
+    command:
+      - --server-id=${NODE_ID}
+      - --report-host=${NODE_IP}
+      - --report-port=3307
+      - --bind-address=0.0.0.0
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --log-replica-updates=ON
+      - --gtid-mode=ON
+      - --enforce-gtid-consistency=ON
+      - --plugin-load-add=group_replication.so
+      - --loose-group-replication-group-name=${MYSQL_GROUP_UUID}
+      - --loose-group-replication-start-on-boot=OFF
+      - --loose-group-replication-bootstrap-group=OFF
+      - --loose-group-replication-single-primary-mode=ON
+      - --loose-group-replication-enforce-update-everywhere-checks=OFF
+      - --loose-group-replication-communication-stack=XCOM
+      - --loose-group-replication-local-address=mysql-${NODE_ID}.gr.test:33061
+      - --loose-group-replication-group-seeds=mysql-1.gr.test:33061,mysql-2.gr.test:33061,mysql-3.gr.test:33061
+      - --loose-group-replication-advertise-recovery-endpoints=DEFAULT
+      - --loose-group-replication-ssl-mode=REQUIRED
+      - --loose-group-replication-recovery-use-ssl=ON
+      - --loose-group-replication-member-weight=${MYSQL_GR_WEIGHT:-50}
+      - --loose-group-replication-ip-allowlist=${MYSQL_GR_IP_ALLOWLIST:-192.168.3.101,192.168.3.102,192.168.3.103,172.30.50.1,172.30.50.10}
+      - --loose-group-replication-autorejoin-tries=3
+      - --loose-group-replication-exit-state-action=READ_ONLY
+      - --default-storage-engine=InnoDB
+      - --max-connections=64
+      - --read-only=ON
+      - --mysqlx=OFF
+      - --innodb-buffer-pool-size=128M
+
+    ports:
+      - "${NODE_IP}:3307:3306"
+      - "${NODE_IP}:33061:33061"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    networks:
+      mysql_network:
+        ipv4_address: 172.30.50.10
+
+volumes:
+  mysql_data:
+
+networks:
+  mysql_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24

@@ -1,6 +1,6 @@
-
 // Sistema de Ventas e Inventarios
 // Inicialización de MongoDB
+//CREACION DE COLECCIONES E INDICES
 
 const database = db.getSiblingDB('ventas_eventos');
 
@@ -20,5 +20,11 @@ colecciones.forEach((nombre) => {
         print(`Colección existente: ${nombre}`);
     }
 });
+
+for (const nombre of ['eventos_ventas', 'auditoria', 'cambios_inventario']) {
+    const coleccion = database.getCollection(nombre);
+    coleccion.createIndex({ id_evento: 1 }, { unique: true, name: 'ux_id_evento' });
+    coleccion.createIndex({ id_venta: 1, id_sucursal: 1 }, { name: 'ix_venta_sucursal' });
+}
 
 print('Inicialización de MongoDB finalizada');

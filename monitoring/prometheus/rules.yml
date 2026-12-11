@@ -1,0 +1,185 @@
+groups:
+  - name: ventas
+    rules:
+      - alert: ServicioNoDisponible
+        expr: "up == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Un endpoint configurado dejó de responder"
+      - alert: MotorNoDisponible
+        expr: "ventas_exporter_target_up == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "El agente responde y el motor no es accesible"
+      - alert: ColectorIncompleto
+        expr: "ventas_exporter_feature_up == 0"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Un módulo de recolección no pudo obtener métricas"
+      - alert: MySQLReplicacionDegradada
+        expr: "max by (cluster) (ventas_mysql_group_online) < 3"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Group Replication tiene menos de tres miembros ONLINE"
+      - alert: MySQLSinPrimario
+        expr: "sum by (cluster) (ventas_mysql_primary) == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Group Replication carece de primario observado"
+      - alert: ProxySQLSinEscritor
+        expr: '(ventas_exporter_target_up{engine="proxysql"} == 1) unless on (instance,target) (ventas_proxysql_backends_online{hostgroup="10"} > 0)'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ProxySQL carece de backend ONLINE en el grupo escritor 10"
+      - alert: MySQLColaReplicacion
+        expr: "ventas_mysql_group_queue > 100"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cola de certificación o aplicación sobre 100 transacciones"
+      - alert: PostgresStreamingDegradado
+        expr: "(ventas_postgres_streaming_replicas{cluster!=\"standalone\"} < 1) or (ventas_postgres_receiver_streaming == 0)"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL no observa una réplica en streaming"
+      - alert: PostgresSinPrimario
+        expr: "sum by (cluster) (ventas_postgres_primary{cluster!=\"standalone\"}) == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL carece de primario observado"
+      - alert: PostgresWALRetrasado
+        expr: "ventas_postgres_wal_lag_bytes > 16777216 or ventas_postgres_replay_lag_seconds > 30"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retraso WAL superior a 16 MiB o 30 segundos"
+      - alert: HAProxySinEscritor
+        expr: '(up{job="haproxy"} == 1) unless on (instance) (sum by (instance) (haproxy_server_status{proxy="postgres_writer",state="UP"}) > 0)'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HAProxy carece de backend UP en postgres_writer"
+      - alert: MongoReplicaSetDegradado
+        expr: "max by (cluster) (ventas_mongo_members_healthy) < 3"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Replica Set con menos de tres miembros saludables"
+      - alert: MongoSinPrimario
+        expr: "sum by (cluster) (ventas_mongo_primary) == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Replica Set sin primario observado"
+      - alert: MongoReplicacionRetrasada
+        expr: "ventas_mongo_replication_lag_seconds > 30"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Secundario MongoDB con más de 30 segundos de retraso"
+      - alert: MongoShardsFaltantes
+        expr: "ventas_mongo_shards_registered < 2"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mongos observa menos de dos shards registrados"
+      - alert: MongoHuerfanos
+        expr: "ventas_mongo_orphan_documents > 0"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Persisten documentos huérfanos después del margen de migración"
+      - alert: BackendMotorNoDisponible
+        expr: "ventas_database_up == 0"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "El backend no consigue acceder a un motor"
+      - alert: BackendErroresElevados
+        expr: "sum by (instance) (increase(ventas_http_requests_total{status=~\"5..\"}[5m])) > 5"
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Más de cinco respuestas 5xx en cinco minutos"
+      - alert: BackendLatenciaElevada
+        expr: "(histogram_quantile(0.95, sum by (instance, le) (rate(ventas_http_duration_seconds_bucket{route=\"/api/ventas\"}[5m]))) > 1) and on (instance) (sum by (instance) (rate(ventas_http_duration_seconds_count{route=\"/api/ventas\"}[5m])) > 0)"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 de ventas superior a un segundo"
+      - alert: OutboxSnapshotNoDisponible
+        expr: "ventas_outbox_snapshot_up == 0"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El trabajador no pudo actualizar el estado de Outbox"
+      - alert: OutboxAcumulado
+        expr: "(ventas_outbox_rows{state=\"pendiente\"} > 100 or ventas_outbox_oldest_pending_seconds > 300) and on (job, instance) (ventas_outbox_snapshot_up == 1)"
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox tiene más de 100 pendientes o un pendiente con más de cinco minutos"
+      - alert: OutboxConflictos
+        expr: "ventas_outbox_rows{state=\"conflicto\"} > 0 and on (job, instance) (ventas_outbox_snapshot_up == 1)"
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hay eventos en conflicto fuera de los reintentos automáticos"
+      - alert: WindowsMemoriaBaja
+        expr: "windows_memory_available_bytes < 1073741824"
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "El host Windows tiene menos de 1 GiB disponible"
+      - alert: WindowsCPUElevada
+        expr: "1 - avg by (instance) (rate(windows_cpu_time_seconds_total{mode=\"idle\",core!=\"_Total\"}[5m])) > 0.9"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU de Windows supera 90 por ciento"
+      - alert: WindowsMemoriaConfirmadaAlta
+        expr: "windows_memory_committed_bytes / windows_memory_commit_limit_bytes > 0.9"
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Windows supera el 90 por ciento de su límite de memoria confirmada"
+      - alert: WindowsDiscoBajo
+        expr: "(windows_logical_disk_free_bytes / windows_logical_disk_size_bytes) < 0.1"
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El volumen Windows tiene menos de diez por ciento libre"

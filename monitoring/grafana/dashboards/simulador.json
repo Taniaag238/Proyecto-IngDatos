@@ -1,0 +1,275 @@
+{
+  "uid": "ventas-simulador",
+  "title": "Simulador",
+  "tags": [
+    "ventas"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Ejecuciones acumuladas desde arranque",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_runs_total",
+          "legendFormat": "{{instance}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Solicitudes acumuladas por resultado",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_requests_total",
+          "legendFormat": "{{instance}} · {{result}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Última ejecución: solicitudes por resultado",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_last_requests",
+          "legendFormat": "{{instance}} · {{result}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Última ejecución: duración",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_last_duration_seconds",
+          "legendFormat": "{{instance}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Última ejecución: latencia media y percentiles",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_last_latency_seconds",
+          "legendFormat": "{{instance}} · {{statistic}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Última ejecución: rendimiento",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ventas_simulation_last_requests_per_second",
+          "legendFormat": "{{instance}}",
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Edad del último resumen",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ventas-prometheus"
+      },
+      "description": "Sin datos significa métrica todavía no recolectada o fuente no disponible.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - ventas_simulation_last_timestamp_seconds",
+          "legendFormat": "{{instance}}",
+          "instant": false
+        }
+      ]
+    }
+  ]
+}
