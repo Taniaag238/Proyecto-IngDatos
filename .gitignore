@@ -5,3 +5,5 @@ node_modules/
 *.log
 !/backend/.env.distributed.example
 !/monitoring/.env.distributed.example
+# Snapshots del despliegue distribuido
+/snapshot-pc*.json

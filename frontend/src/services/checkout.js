@@ -1,3 +1,4 @@
+import { generarUUID } from './uuid.js';
 import { postSale } from './http.js';
 import { invalidateQueries } from './queryRevision.js';
 
@@ -37,7 +38,7 @@ const rejected = new Map([
     [409, ['STOCK_INSUFICIENTE']]
 ]);
 
-export function createCheckout({ storage, submit = postSale, uuid = () => crypto.randomUUID(), onConfirmed = () => {} }) {
+export function createCheckout({ storage, submit = postSale, uuid = generarUUID, onConfirmed = () => {} }) {
     const listeners = new Set();
     let state = { phase: 'idle', intent: null, receipt: null, error: null, storageError: null };
     function update(patch) {

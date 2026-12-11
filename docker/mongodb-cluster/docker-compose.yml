@@ -1,3 +1,5 @@
+#DEFINICION DE SERVICIOS DE MONGO
+
 x-common: &common
   image: mongo:8.0
   stop_grace_period: 120s

@@ -1,3 +1,5 @@
+//CONFIGURACION DE REPLICA, SHARDDING, DISTRIBUCION Y PERMISOS
+
 const env = process.env;
 const settings = {
     replicaLab: env.MONGO_RS_HOSTS,

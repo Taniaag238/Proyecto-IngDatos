@@ -1,3 +1,5 @@
+// PROCESO DE UNA VENTA
+
 const mysql = require('../database/mysql');
 const postgres = require('../database/postgresql');
 const crypto = require('crypto');

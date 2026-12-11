@@ -1,13 +1,13 @@
 const express = require('express');
 const { resolve } = require('node:path');
-const { loopback } = require('../middlewares/accesoNavegador');
+const { clienteAutorizado } = require('../middlewares/accesoNavegador');
 
 function frontendRoutes(dist = resolve(__dirname, '../../../frontend/dist')) {
     const router = express.Router();
     router.use((req, res, next) => {
-        if (!loopback.has(req.socket.remoteAddress)) return res.sendStatus(403);
-        next();
-    });
+    if (!clienteAutorizado(req)) return res.sendStatus(403);
+    next();
+});
     router.use(express.static(dist, {
         dotfiles: 'deny',
         setHeaders(res, file) {

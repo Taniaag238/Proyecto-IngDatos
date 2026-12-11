@@ -1,3 +1,5 @@
+// PUBLICACION DE EVENTOS EN MONGO
+
 const { eventosPendientes, outboxRows, outboxOldest, outboxSnapshot,
     outboxAttempts, outboxRetries, outboxDuration } = require('../metrics/metrics');
 const postgres = require('../database/postgresql');

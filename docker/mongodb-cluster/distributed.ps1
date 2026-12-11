@@ -1,3 +1,5 @@
+#ARRANQUE VERIFICACION Y ADMINISTRACION DE CLUSTER
+
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Config','Inventory','StartMembers','StartRouter','Preflight','InitSets','InitRouter','Health','Distribute','Verify','Snapshot','Primary','StartNode','StopNode','StopRouter','StopMembers','InspectPublisherRole','UpdatePublisherRole','VerifyPublisherRole')][string]$Action,

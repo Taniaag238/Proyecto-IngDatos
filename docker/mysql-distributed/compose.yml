@@ -1,3 +1,5 @@
+# CONFIGURACION DE CONTENDORES PUERTOS VOLUMENES Y RECURSOS
+
 name: ventas-mysql-distributed
 
 services:

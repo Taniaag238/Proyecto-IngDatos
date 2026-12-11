@@ -1,3 +1,5 @@
+// RECEPCION DE SOLICITUDES Y RESPUESTAS HTTP
+
 const ventasService = require('../services/ventasService');
 const erroresService = require('../services/erroresService');
 

@@ -1,5 +1,6 @@
 // Sistema de Ventas e Inventarios
 // Inicialización de MongoDB
+//CREACION DE COLECCIONES E INDICES
 
 const database = db.getSiblingDB('ventas_eventos');
 

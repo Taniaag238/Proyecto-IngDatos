@@ -1,5 +1,7 @@
+// CONFIGURACION DE EXPRESS Y API REST
+
 const express = require('express');
-const { accesoNavegador, loopback } = require('./middlewares/accesoNavegador');
+const { accesoNavegador, clienteAutorizado } = require('./middlewares/accesoNavegador');
 const databaseRoutes = require('./routes/databaseRoutes');
 const app = express();
 const ventasRoutes = require('./routes/ventasRoutes');
@@ -32,9 +34,16 @@ app.use((req, res, next) => {
 });
 if (process.env.API_LOCAL_ONLY === '1') {
     const metricsAddress = process.env.API_METRICS_ADDRESS || '192.168.3.101';
+
     app.use((req, res, next) => {
-        if (loopback.has(req.socket.remoteAddress)) return next();
-        if (req.path === '/metrics' && req.socket.localAddress === metricsAddress) return next();
+        if (clienteAutorizado(req)) return next();
+
+        if (req.path === '/metrics' &&
+            ['GET', 'HEAD'].includes(req.method) &&
+            req.socket.localAddress?.replace(/^::ffff:/, '') === metricsAddress) {
+            return next();
+        }
+
         res.sendStatus(403);
     });
 }

@@ -116,12 +116,26 @@ test('la política local bloquea escrituras antes del controlador y CORS solo pe
     }
     assert.equal(llamadas, 0);
     const { accesoNavegador } = require('../src/middlewares/accesoNavegador');
-    const remote = { method: 'POST', socket: { remoteAddress: '192.0.2.1' }, get: () => 'http://127.0.0.1:5173' };
-    const response = {
-        status(code) { assert.equal(code, 403); return this; },
-        json(body) { assert.equal(body.codigo, 'ORIGEN_NO_AUTORIZADO'); }
-    };
-    accesoNavegador(remote, response, () => assert.fail('La escritura remota llegó al controlador'));
+    const remote = {
+    method: 'POST',
+    path: '/api/ventas',
+    socket: {
+        remoteAddress: '192.0.2.1',
+        localAddress: '192.168.3.101'
+    },
+    get: (header) => ({
+        Host: '192.168.3.101:3000',
+        Origin: 'http://192.168.3.101:3000'
+    })[header]
+};
+
+const response = {
+    status(code) { assert.equal(code, 403); return this; },
+    json(body) { assert.equal(body.codigo, 'HOST_NO_AUTORIZADO'); }
+};
+
+accesoNavegador(remote, response, () =>
+    assert.fail('La escritura remota llegó al controlador'));
     for (const origin of ['http://127.0.0.1:5173', 'http://127.0.0.1:4173']) {
         const r = await fetch(url + '/api/ventas', { method: 'OPTIONS', headers: {
             Origin: origin, 'Access-Control-Request-Method': 'POST',

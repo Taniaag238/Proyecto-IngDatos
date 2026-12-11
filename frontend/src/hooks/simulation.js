@@ -1,3 +1,4 @@
+import { generarUUID } from '../services/uuid.js';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, get, postSimulation } from '../services/http.js';
 import { invalidateQueries } from '../services/queryRevision.js';
@@ -61,7 +62,7 @@ export function useSimulation() {
         if (starting.current || (id && !terminal(job))) return;
         let next;
         try {
-            next = crypto.randomUUID();
+            next = generarUUID();
             sessionStorage.setItem(storageKey, next);
         } catch {
             setError(new ApiError('No se pudo guardar el seguimiento en esta sesión. La ejecución no se inició.', 'SESION'));

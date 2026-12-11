@@ -1,3 +1,5 @@
+#CONFIGURACION DE DESPLIEGUE
+
 services:
   cfg1:
     ports:

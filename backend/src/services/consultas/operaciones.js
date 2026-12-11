@@ -1,3 +1,5 @@
+// CONSULTA DE VENTAS E INVENTARIO
+
 const { ErrorConsulta, listado } = require('./parametros');
 
 function condiciones() {

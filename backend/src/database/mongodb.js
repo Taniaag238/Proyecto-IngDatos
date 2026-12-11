@@ -1,3 +1,5 @@
+//CONEXION DEL BACK
+
 const { MongoClient } = require('mongodb');
 
 let client;

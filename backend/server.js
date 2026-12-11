@@ -1,3 +1,5 @@
+// ARRANQUE DE SERVIDOR Y SERVICIOS
+
 const { join } = require('node:path');
 require('dotenv').config({ path: process.env.BACKEND_ENV_FILE || join(__dirname, '.env'), quiet: true });
 

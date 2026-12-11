@@ -1,3 +1,5 @@
+#COMUNICACION ENTRE LOS MIEMBROS DE LAS TRES PC
+
 x-pc1-peers: &pc1
   - "cfg2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"
   - "a2.${MONGO_DNS_SUFFIX:?required}=${MONGO_PC2_IP:?required}"

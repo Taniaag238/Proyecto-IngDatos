@@ -1,3 +1,5 @@
+#CONFIGURACION DE PROXYSQL Y GRUPOS DE SERVIDORES
+
 datadir="/var/lib/proxysql"
 
 admin_variables=

@@ -1,3 +1,5 @@
+# DESPLIEGUE DE HAPROXY
+
 name: ventas-postgresql-proxy-distributed
 
 services:

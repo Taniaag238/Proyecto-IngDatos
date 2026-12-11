@@ -1,3 +1,5 @@
+#CONFIGURACION DE CONTENEDORES
+
 name: ventas-postgresql-distributed
 
 services:
